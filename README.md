@@ -1,0 +1,80 @@
+# ctxsqueeze
+
+Rerun any [Inspect](https://inspect.aisi.org.uk/) eval with its context compressed, and see which categories of task break.
+
+Agents summarize and truncate their own context all the time. Average scores hide what that costs: some kinds of task survive compression and others collapse. ctxsqueeze wraps an existing eval, applies a compression mode before the eval's own solver runs, and reports results per category with raw counts and confidence intervals.
+
+## Install
+
+```
+pip install git+https://github.com/RemleyGHooker/ctxsqueeze
+```
+
+## Use
+
+Wrap a task you already have. Pass the task function, not an instance:
+
+```python
+from inspect_ai import task
+from ctxsqueeze import squeezed
+from my_evals import my_task          # any function that returns an inspect_ai.Task
+
+@task
+def my_task_none():    return squeezed(my_task, "none")                     # baseline
+@task
+def my_task_head():    return squeezed(my_task, "head", keep=0.25)
+@task
+def my_task_summary(): return squeezed(my_task, "llm_summary", keep=0.25)
+```
+
+Run all conditions into one log directory, then build the report:
+
+```
+inspect eval-set my_squeezed.py --model <provider/model> --log-dir logs/squeeze
+ctxsqueeze report logs/squeeze --group-by category
+```
+
+`--group-by` is a sample metadata key in your dataset. Leave it off for one overall row.
+
+## Modes
+
+| Mode | What it keeps |
+|---|---|
+| `none` | Everything. The baseline. |
+| `head` | The first `keep` fraction of lines. |
+| `tail` | The last `keep` fraction of lines. |
+| `middle` | A window centered on the middle. |
+| `ends` | The start and the end, dropping the middle. |
+| `llm_summary` | A model-written summary, about `keep` times the original word count. |
+
+The last line of each prompt is never compressed by default (`protect_tail=1`), because that is usually the question itself. Otherwise you would be measuring a lost question, not lost context. Set `protect_tail=0` to compress everything.
+
+For `llm_summary`, the summarizer is the model bound to the `compressor` role (`--model-role compressor=<provider/model>`), or the task model if none is bound. Pass `summary_instruction=` to change the summarizer's prompt.
+
+## Report
+
+Output from the toy eval in `examples/needle.py`, where the fact needed to answer sits at the start, middle, or end of the context. This run used a scripted stand-in model that answers only when the fact survives, so it shows the report format, not a finding about any real model.
+
+| category | none | head@0.25 | llm_summary@0.25 | tail@0.25 |
+|---|---|---|---|---|
+| fact_at_end | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] | 6/6 1.00 [0.61, 1.00] | 6/6 1.00 [0.61, 1.00] |
+| fact_at_middle | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] |
+| fact_at_start | 6/6 1.00 [0.61, 1.00] | 6/6 1.00 [0.61, 1.00] | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] |
+
+The report also lists drops whose interval falls entirely below the baseline interval, flags cells with fewer than 30 samples, and records the model, date, and log file for every run.
+
+## Limits
+
+- It compresses the first user message only. Multi-turn and agent transcripts are not handled yet.
+- Compression is by lines for the deterministic modes. Prompts that are one long line will not shrink.
+- "Intervals do not overlap" is a conservative screen, not a significance test.
+- Not yet run against a real model by the author. The tests use Inspect's mock model.
+
+## Develop
+
+```
+pip install -e .
+python -m unittest discover -s tests -v
+```
+
+MIT license.
