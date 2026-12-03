@@ -47,7 +47,9 @@ ctxsqueeze report logs/squeeze --group-by category
 | `ends` | The start and the end, dropping the middle. |
 | `llm_summary` | A model-written summary, about `keep` times the original word count. |
 
-The last line of each prompt is never compressed by default (`protect_tail=1`), because that is usually the question itself. Otherwise you would be measuring a lost question, not lost context. Set `protect_tail=0` to compress everything.
+The deterministic modes work on lines when the context has at least four of them and on words otherwise, so a prompt written as one paragraph still compresses. Force either with `unit="lines"` or `unit="words"`.
+
+The last line of each prompt is never compressed by default (`protect_tail=1`), because that is usually the question itself. Otherwise you would be measuring a lost question, not lost context. For a prompt with no line breaks, the last sentence is protected instead. Set `protect_tail=0` to compress everything.
 
 For `llm_summary`, the summarizer is the model bound to the `compressor` role (`--model-role compressor=<provider/model>`), or the task model if none is bound. Pass `summary_instruction=` to change the summarizer's prompt.
 
@@ -66,7 +68,7 @@ The report also lists drops whose interval falls entirely below the baseline int
 ## Limits
 
 - It compresses the first user message only. Multi-turn and agent transcripts are not handled yet.
-- Compression is by lines for the deterministic modes. Prompts that are one long line will not shrink.
+- Word mode rejoins the kept words with single spaces, so code or tables inside a one-line prompt lose their spacing.
 - "Intervals do not overlap" is a conservative screen, not a significance test.
 - Not yet run against a real model by the author. The tests use Inspect's mock model.
 

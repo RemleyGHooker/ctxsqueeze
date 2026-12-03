@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "examples"))
 from inspect_ai import eval as inspect_eval
 from inspect_ai.model import ModelOutput, get_model
 
-from ctxsqueeze import build_report, compress_text, squeezed, wilson_interval
+from ctxsqueeze import build_report, compress_text, split_context, squeezed, wilson_interval
 from ctxsqueeze.report import collect
 
 TEXT = "\n".join(f"line {i}" for i in range(20))
@@ -43,7 +43,7 @@ class CompressTests(unittest.TestCase):
         self.assertEqual(ends, ["line 0", "line 1", "[... 16 lines omitted ...]", "line 18", "line 19"])
 
     def test_edges(self):
-        self.assertEqual(compress_text("one line", "head", 0.1), "one line")
+        self.assertEqual(compress_text("one line", "head", 0.1, unit="lines"), "one line")
         self.assertEqual(compress_text("", "tail", 0.5), "")
         self.assertEqual(compress_text(TEXT, "head", 1.0), TEXT)
         with self.assertRaises(ValueError):
@@ -52,6 +52,28 @@ class CompressTests(unittest.TestCase):
             compress_text(TEXT, "bogus")
         with self.assertRaises(ValueError):
             compress_text(TEXT, "llm_summary")
+
+    def test_word_unit(self):
+        para = " ".join(f"w{i}" for i in range(20))
+        self.assertEqual(compress_text(para, "head", 0.25), "w0 w1 w2 w3 w4 [... 15 words omitted ...]")
+        self.assertEqual(compress_text(para, "tail", 0.25), "[... 15 words omitted ...] w15 w16 w17 w18 w19")
+        self.assertEqual(compress_text(para, "ends", 0.2), "w0 w1 [... 16 words omitted ...] w18 w19")
+        self.assertEqual(compress_text(para, "head", 0.25, unit="lines"), para)  # one line: nothing to drop
+        self.assertIn("words omitted", compress_text(TEXT, "head", 0.25, unit="words"))
+        with self.assertRaises(ValueError):
+            compress_text(para, "head", 0.25, unit="tokens")
+
+    def test_auto_unit_threshold(self):
+        three = "a b c d\ne f g h\ni j k l"
+        four = three + "\nm n o p"
+        self.assertIn("words omitted", compress_text(three, "head", 0.5))
+        self.assertIn("lines omitted", compress_text(four, "head", 0.5))
+
+    def test_split_context(self):
+        self.assertEqual(split_context("a\nb\nQ?", 1), ("a\nb", "Q?"))
+        self.assertEqual(split_context("a\nb\nQ?", 0), ("a\nb\nQ?", ""))
+        self.assertEqual(split_context("Fact one. Fact two. What is it?", 1), ("Fact one. Fact two.", "What is it?"))
+        self.assertEqual(split_context("Just one sentence", 1), ("Just one sentence", ""))
 
     def test_wilson(self):
         lo, hi = wilson_interval(1, 6)
@@ -95,6 +117,29 @@ class EndToEndTests(unittest.TestCase):
             self.assertIn("**fact_at_end** under `head@0.25`: 0/6 vs baseline 6/6", report)
             self.assertNotIn("**fact_at_start** under `head@0.25`", report)
             self.assertIn("Small samples (n < 30)", report)
+
+    def test_single_paragraph_prompt_compresses_and_keeps_question(self):
+        from inspect_ai import Task
+        from inspect_ai.dataset import Sample
+        from inspect_ai.scorer import includes
+        from inspect_ai.solver import generate
+
+        filler = " ".join(f"Entry {i} was routine." for i in range(30))
+        prompt = f"Note: the access code is amber-41. {filler} What is the access code?"
+
+        def base() -> Task:
+            return Task(dataset=[Sample(input=prompt, target="amber-41", metadata={"category": "para"})],
+                        solver=generate(), scorer=includes(), name="para")
+
+        with tempfile.TemporaryDirectory() as d:
+            logs = inspect_eval([squeezed(base, "tail", keep=0.2)], model=reading_model(), log_dir=d, display="none")
+            sample = logs[0].samples[0]
+            text = sample.messages[0].text
+            self.assertEqual(sample.metadata["ctxsqueeze"]["unit"], "words")
+            self.assertTrue(text.endswith("What is the access code?"))
+            self.assertIn("words omitted", text)
+            self.assertNotIn("amber-41", text)
+            self.assertLess(len(text), len(prompt) / 2)
 
     def test_empty_dir(self):
         with tempfile.TemporaryDirectory() as d:

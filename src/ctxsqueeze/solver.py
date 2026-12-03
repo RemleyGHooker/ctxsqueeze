@@ -8,7 +8,7 @@ from inspect_ai import Task, task_with
 from inspect_ai.model import ChatMessageSystem, ChatMessageUser, get_model
 from inspect_ai.solver import Generate, Solver, TaskState, chain, solver
 
-from .compress import MODES, compress_text
+from .compress import MODES, UNITS, compress_text, resolve_unit, split_context
 
 DEFAULT_SUMMARY_INSTRUCTION = (
     "Summarize the following material so that someone could still complete a task "
@@ -24,6 +24,7 @@ def squeeze(
     mode: str = "head",
     keep: float = 0.25,
     protect_tail: int = 1,
+    unit: str = "auto",
     summary_instruction: str = DEFAULT_SUMMARY_INSTRUCTION,
 ) -> Solver:
     """Compress the sample's user prompt in place.
@@ -36,6 +37,9 @@ def squeeze(
             prompts end with the actual question or instruction; the default of 1
             keeps it, so you measure lost context and not a lost question. Set 0
             to compress everything.
+        unit: "lines", "words", or "auto" for the deterministic modes. Auto
+            uses lines when the context has at least four, otherwise words, so a
+            one-paragraph prompt still compresses.
         summary_instruction: system prompt for llm_summary. `{budget}` is
             replaced with the word budget.
 
@@ -44,12 +48,13 @@ def squeeze(
     """
     if mode not in MODES:
         raise ValueError(f"unknown mode {mode!r}; expected one of {MODES}")
+    if unit not in UNITS:
+        raise ValueError(f"unknown unit {unit!r}; expected one of {UNITS}")
 
     async def solve(state: TaskState, generate: Generate) -> TaskState:
         original = state.user_prompt.text
-        lines = original.splitlines()
-        cut = max(0, len(lines) - protect_tail) if protect_tail > 0 else len(lines)
-        context, tail = "\n".join(lines[:cut]), "\n".join(lines[cut:])
+        context, tail = split_context(original, protect_tail)
+        used_unit = None
         if mode == "llm_summary":
             budget = max(1, int(len(context.split()) * keep))
             model = get_model(role="compressor", default=str(state.model))
@@ -61,7 +66,9 @@ def squeeze(
             )
             compressed = out.completion
         else:
-            compressed = compress_text(context, mode, keep)
+            if mode != "none":
+                used_unit = resolve_unit(context, unit)
+            compressed = compress_text(context, mode, keep, unit)
         if tail and mode != "none":
             compressed = f"{compressed}\n{tail}" if compressed else tail
         elif mode == "none":
@@ -71,6 +78,7 @@ def squeeze(
             "mode": mode,
             "keep": keep,
             "protect_tail": protect_tail,
+            "unit": used_unit,
             "original_chars": len(original),
             "compressed_chars": len(compressed),
         }
