@@ -63,6 +63,14 @@ Output from the toy eval in `examples/needle.py`, where the fact needed to answe
 | fact_at_middle | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] |
 | fact_at_start | 6/6 1.00 [0.61, 1.00] | 6/6 1.00 [0.61, 1.00] | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] |
 
+`examples/two_hop.py` is a second toy eval where the answer needs two facts: which room holds the archive, and that room's door code. The pair sits at the start, at the end, or split across both. A one-fact eval cannot separate `ends` from `head` or `tail`; the split row can, because only a mode that keeps both ends keeps both facts. Same stand-in model, same caveat:
+
+| category | none | ends@0.25 | head@0.25 | tail@0.25 |
+|---|---|---|---|---|
+| both_at_end | 6/6 1.00 [0.61, 1.00] | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] | 6/6 1.00 [0.61, 1.00] |
+| both_at_start | 6/6 1.00 [0.61, 1.00] | 6/6 1.00 [0.61, 1.00] | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] |
+| split | 6/6 1.00 [0.61, 1.00] | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] | 0/6 0.00 [0.00, 0.39] |
+
 For a plotting script or a notebook, get the same numbers as data: `ctxsqueeze report logs/squeeze --group-by category --format json`, or `ctxsqueeze.build_report_data(...)` in Python. Each cell carries k, n, rate, the interval, and flags for a small sample and for a drop below baseline.
 
 The report also lists drops whose interval falls entirely below the baseline interval, flags cells with fewer than 30 samples, and records the model, date, and log file for every run.

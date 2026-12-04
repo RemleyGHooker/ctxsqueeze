@@ -138,6 +138,30 @@ class EndToEndTests(unittest.TestCase):
                                   "--format", "json"], capture_output=True, text=True, check=True)
             self.assertEqual(json.loads(cli.stdout)["cells"], json.loads(json.dumps(data))["cells"])
 
+    def test_two_hop_needs_both_facts(self):
+        from two_hop import two_hop_base
+
+        def respond(input, tools, tool_choice, config):
+            """Answers only when it can follow both hops; never guesses from one visible code."""
+            text = "\n".join(m.text for m in input)
+            room = re.search(r"archive is kept in room (\w+)\.", text)
+            code = re.search(rf"door code for room {room.group(1)} is (\d+)\.", text) if room else None
+            return ModelOutput.from_content("mockllm/model", code.group(1) if code else "I cannot tell.")
+
+        with tempfile.TemporaryDirectory() as d:
+            tasks = [squeezed(two_hop_base, m, keep=0.25) for m in ("none", "head", "tail", "ends")]
+            logs = inspect_eval(tasks, model=get_model("mockllm/model", custom_outputs=respond), log_dir=d, display="none")
+            self.assertTrue(all(log.status == "success" for log in logs))
+            counts = collect(d, group_by="category")["counts"]
+            expected = {
+                "both_at_start": {"none": 6, "head@0.25": 6, "tail@0.25": 0, "ends@0.25": 6},
+                "both_at_end": {"none": 6, "head@0.25": 0, "tail@0.25": 6, "ends@0.25": 6},
+                "split": {"none": 6, "head@0.25": 0, "tail@0.25": 0, "ends@0.25": 6},
+            }
+            for group, by_condition in expected.items():
+                for condition, k in by_condition.items():
+                    self.assertEqual(counts[group][condition], [k, 6], (group, condition))
+
     def test_single_paragraph_prompt_compresses_and_keeps_question(self):
         from inspect_ai import Task
         from inspect_ai.dataset import Sample

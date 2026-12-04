@@ -5,4 +5,4 @@ from .report import build_report, build_report_data, wilson_interval
 from .solver import squeeze, squeezed
 
 __all__ = ["MODES", "UNITS", "compress_text", "split_context", "squeeze", "squeezed", "build_report", "build_report_data", "wilson_interval"]
-__version__ = "0.3.0"
+__version__ = "0.4.0"
