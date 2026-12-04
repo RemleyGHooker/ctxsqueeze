@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Callable
+from typing import Callable, Sequence
 
 from inspect_ai import Task, task_with
 from inspect_ai.model import ChatMessageSystem, ChatMessageUser, get_model
@@ -106,3 +106,30 @@ def squeezed(
         name=f"{task.name}__{condition}",
         metadata={**(task.metadata or {}), METADATA_KEY: {"condition": condition, "mode": mode, "keep": keep}},
     )
+
+
+def sweep(
+    task_factory: Callable[[], Task],
+    mode: str = "head",
+    keeps: Sequence[float] = (0.75, 0.5, 0.25, 0.1),
+    baseline: bool = True,
+    **squeeze_args,
+) -> list[Task]:
+    """One task per keep fraction, for a degradation curve from a single call.
+
+    Returns the uncompressed baseline first (unless `baseline=False`), then one
+    task per fraction from most kept to least. Pass the list to
+    `inspect_ai.eval` or `eval_set`, or return each from a @task function.
+    """
+    if mode == "none":
+        raise ValueError("sweep needs a compressing mode; the baseline is added for you")
+    if mode not in MODES:
+        raise ValueError(f"unknown mode {mode!r}; expected one of {MODES}")
+    fractions = sorted(set(keeps), reverse=True)
+    if not fractions:
+        raise ValueError("keeps is empty")
+    for k in fractions:
+        if not 0 < k <= 1:
+            raise ValueError(f"keep must be in (0, 1]; got {k}")
+    tasks = [squeezed(task_factory, "none")] if baseline else []
+    return tasks + [squeezed(task_factory, mode, keep=k, **squeeze_args) for k in fractions]

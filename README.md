@@ -36,6 +36,15 @@ ctxsqueeze report logs/squeeze --group-by category
 
 `--group-by` is a sample metadata key in your dataset. Leave it off for one overall row.
 
+To see where a task starts to fail instead of testing one fraction, sweep several. `sweep` returns the baseline plus one task per fraction, and the report orders the columns from most kept to least:
+
+```python
+from inspect_ai import eval_set
+from ctxsqueeze import sweep
+
+eval_set(sweep(my_task, "head", keeps=(0.75, 0.5, 0.25, 0.1)), model="<provider/model>", log_dir="logs/sweep")
+```
+
 ## Modes
 
 | Mode | What it keeps |

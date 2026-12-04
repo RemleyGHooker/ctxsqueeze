@@ -74,6 +74,15 @@ def collect(log_dir: str | Path, group_by: str | None = None, scorer: str | None
     return {"counts": counts, "runs": runs, "skipped": skipped}
 
 
+def _condition_order(condition: str) -> tuple:
+    """Baseline first, then by mode, then from most kept to least."""
+    mode, _, keep = condition.partition("@")
+    try:
+        return (condition != BASELINE, mode, -float(keep))
+    except ValueError:
+        return (condition != BASELINE, mode, 0.0)
+
+
 def build_report_data(
     log_dir: str | Path, group_by: str | None = None, scorer: str | None = None, min_n: int = 30
 ) -> dict[str, Any]:
@@ -86,7 +95,7 @@ def build_report_data(
     """
     data = collect(log_dir, group_by, scorer)
     counts, runs = data["counts"], data["runs"]
-    conditions = sorted({r["condition"] for r in runs}, key=lambda c: (c != BASELINE, c))
+    conditions = sorted({r["condition"] for r in runs}, key=_condition_order)
     cells: list[dict[str, Any]] = []
     for group in sorted(counts):
         base = counts[group].get(BASELINE)

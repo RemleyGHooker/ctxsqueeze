@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "examples"))
 from inspect_ai import eval as inspect_eval
 from inspect_ai.model import ModelOutput, get_model
 
-from ctxsqueeze import build_report, build_report_data, compress_text, split_context, squeezed, wilson_interval
+from ctxsqueeze import build_report, build_report_data, compress_text, split_context, squeezed, sweep, wilson_interval
 from ctxsqueeze.report import collect
 
 TEXT = "\n".join(f"line {i}" for i in range(20))
@@ -161,6 +161,29 @@ class EndToEndTests(unittest.TestCase):
             for group, by_condition in expected.items():
                 for condition, k in by_condition.items():
                     self.assertEqual(counts[group][condition], [k, 6], (group, condition))
+
+    def test_sweep_gives_a_curve(self):
+        from needle import needle_base
+
+        with self.assertRaises(ValueError):
+            sweep(needle_base, "none")
+        with self.assertRaises(ValueError):
+            sweep(needle_base, "head", keeps=(0.5, 1.5))
+        self.assertEqual(len(sweep(needle_base, "head", keeps=(0.5, 0.5), baseline=False)), 1)
+
+        tasks = sweep(needle_base, "head", keeps=(0.1, 0.9, 0.6, 0.25))
+        self.assertEqual([t.name for t in tasks],
+                         ["needle__none", "needle__head@0.9", "needle__head@0.6", "needle__head@0.25", "needle__head@0.1"])
+        with tempfile.TemporaryDirectory() as d:
+            logs = inspect_eval(tasks, model=reading_model(), log_dir=d, display="none")
+            self.assertTrue(all(log.status == "success" for log in logs))
+            data = build_report_data(d, group_by="category")
+            self.assertEqual(data["conditions"], ["none", "head@0.9", "head@0.6", "head@0.25", "head@0.1"])
+            by = {(c["group"], c["condition"]): c["k"] for c in data["cells"]}
+            # 41 context lines: the fact sits at line 1, 20 or 39, so each position falls off at a different fraction
+            self.assertEqual([by[("fact_at_start", c)] for c in data["conditions"]], [6, 6, 6, 6, 6])
+            self.assertEqual([by[("fact_at_middle", c)] for c in data["conditions"]], [6, 6, 6, 0, 0])
+            self.assertEqual([by[("fact_at_end", c)] for c in data["conditions"]], [6, 0, 0, 0, 0])
 
     def test_single_paragraph_prompt_compresses_and_keeps_question(self):
         from inspect_ai import Task
