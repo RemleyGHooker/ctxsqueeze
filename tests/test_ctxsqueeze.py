@@ -1,4 +1,6 @@
+import json
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -9,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "examples"))
 from inspect_ai import eval as inspect_eval
 from inspect_ai.model import ModelOutput, get_model
 
-from ctxsqueeze import build_report, compress_text, split_context, squeezed, wilson_interval
+from ctxsqueeze import build_report, build_report_data, compress_text, split_context, squeezed, wilson_interval
 from ctxsqueeze.report import collect
 
 TEXT = "\n".join(f"line {i}" for i in range(20))
@@ -118,6 +120,24 @@ class EndToEndTests(unittest.TestCase):
             self.assertNotIn("**fact_at_start** under `head@0.25`", report)
             self.assertIn("Small samples (n < 30)", report)
 
+            data = build_report_data(d, group_by="category")
+            json.dumps(data)  # must be serializable as is
+            self.assertEqual(data["conditions"][0], "none")
+            self.assertTrue(data["has_baseline"])
+            self.assertEqual(len(data["cells"]), 12)
+            cell = next(c for c in data["cells"] if c["group"] == "fact_at_end" and c["condition"] == "head@0.25")
+            self.assertEqual((cell["k"], cell["n"], cell["baseline_k"], cell["baseline_n"]), (0, 6, 6, 6))
+            self.assertTrue(cell["drop"] and cell["small_sample"])
+            self.assertEqual(sorted((c["group"], c["condition"]) for c in data["drops"]), [
+                ("fact_at_end", "head@0.25"), ("fact_at_middle", "head@0.25"),
+                ("fact_at_middle", "tail@0.25"), ("fact_at_start", "tail@0.25"),
+            ])
+            self.assertEqual(len(data["runs"]), 4)
+
+            cli = subprocess.run([sys.executable, "-m", "ctxsqueeze.cli", "report", d, "--group-by", "category",
+                                  "--format", "json"], capture_output=True, text=True, check=True)
+            self.assertEqual(json.loads(cli.stdout)["cells"], json.loads(json.dumps(data))["cells"])
+
     def test_single_paragraph_prompt_compresses_and_keeps_question(self):
         from inspect_ai import Task
         from inspect_ai.dataset import Sample
@@ -144,6 +164,7 @@ class EndToEndTests(unittest.TestCase):
     def test_empty_dir(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertIn("No ctxsqueeze logs found", build_report(d))
+            self.assertEqual(build_report_data(d)["cells"], [])
 
 
 if __name__ == "__main__":

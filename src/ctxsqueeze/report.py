@@ -74,56 +74,98 @@ def collect(log_dir: str | Path, group_by: str | None = None, scorer: str | None
     return {"counts": counts, "runs": runs, "skipped": skipped}
 
 
-def build_report(log_dir: str | Path, group_by: str | None = None, scorer: str | None = None, min_n: int = 30) -> str:
-    """Markdown report: counts, rates, Wilson intervals, and flagged drops."""
+def build_report_data(
+    log_dir: str | Path, group_by: str | None = None, scorer: str | None = None, min_n: int = 30
+) -> dict[str, Any]:
+    """The report as plain data, ready for json.dumps or a plotting script.
+
+    Keys: group_by, min_n, baseline, has_baseline, conditions, cells, drops,
+    runs, skipped. Each cell is one (group, condition) pair with k, n, rate,
+    ci_low, ci_high, small_sample and drop (True when the cell's interval lies
+    entirely below the baseline interval for that group).
+    """
     data = collect(log_dir, group_by, scorer)
     counts, runs = data["counts"], data["runs"]
-    if not runs:
-        return "No ctxsqueeze logs found. Run tasks built with ctxsqueeze.squeezed() first.\n"
-
     conditions = sorted({r["condition"] for r in runs}, key=lambda c: (c != BASELINE, c))
-    out = ["# Context compression report", ""]
-    out.append("Each cell is correct/total, rate, and 95% Wilson interval.")
-    out.append("")
-    out.append("| " + " | ".join([group_by or "group"] + conditions) + " |")
-    out.append("|" + "---|" * (len(conditions) + 1))
-
-    drops: list[str] = []
-    small: list[str] = []
+    cells: list[dict[str, Any]] = []
     for group in sorted(counts):
-        row = [group]
         base = counts[group].get(BASELINE)
         base_ci = wilson_interval(*base) if base and base[1] else None
         for cond in conditions:
             k, n = counts[group].get(cond, [0, 0])
             if n == 0:
-                row.append("no data")
                 continue
             lo, hi = wilson_interval(k, n)
-            row.append(f"{k}/{n} {k / n:.2f} [{lo:.2f}, {hi:.2f}]")
-            if n < min_n:
-                small.append(f"{group} / {cond}: n = {n}")
-            if cond != BASELINE and base_ci and hi < base_ci[0]:
-                drops.append(
-                    f"**{group}** under `{cond}`: {k}/{n} vs baseline {base[0]}/{base[1]} "
-                    "(intervals do not overlap)"
-                )
+            cells.append(
+                {
+                    "group": group,
+                    "condition": cond,
+                    "k": k,
+                    "n": n,
+                    "rate": k / n,
+                    "ci_low": lo,
+                    "ci_high": hi,
+                    "small_sample": n < min_n,
+                    "drop": bool(cond != BASELINE and base_ci and hi < base_ci[0]),
+                    "baseline_k": base[0] if base_ci else None,
+                    "baseline_n": base[1] if base_ci else None,
+                }
+            )
+    return {
+        "group_by": group_by,
+        "min_n": min_n,
+        "baseline": BASELINE,
+        "has_baseline": BASELINE in conditions,
+        "conditions": conditions,
+        "cells": cells,
+        "drops": [c for c in cells if c["drop"]],
+        "runs": sorted(
+            ({**r, "created": str(r["created"])} for r in runs),
+            key=lambda r: (r["condition"] != BASELINE, r["condition"]),
+        ),
+        "skipped": data["skipped"],
+    }
+
+
+def build_report(log_dir: str | Path, group_by: str | None = None, scorer: str | None = None, min_n: int = 30) -> str:
+    """Markdown report: counts, rates, Wilson intervals, and flagged drops."""
+    data = build_report_data(log_dir, group_by, scorer, min_n)
+    if not data["runs"]:
+        return "No ctxsqueeze logs found. Run tasks built with ctxsqueeze.squeezed() first.\n"
+
+    conditions = data["conditions"]
+    by_cell = {(c["group"], c["condition"]): c for c in data["cells"]}
+    out = ["# Context compression report", ""]
+    out.append("Each cell is correct/total, rate, and 95% Wilson interval.")
+    out.append("")
+    out.append("| " + " | ".join([group_by or "group"] + conditions) + " |")
+    out.append("|" + "---|" * (len(conditions) + 1))
+    for group in sorted({c["group"] for c in data["cells"]}):
+        row = [group]
+        for cond in conditions:
+            c = by_cell.get((group, cond))
+            row.append(f"{c['k']}/{c['n']} {c['rate']:.2f} [{c['ci_low']:.2f}, {c['ci_high']:.2f}]" if c else "no data")
         out.append("| " + " | ".join(row) + " |")
 
     out += ["", "## Drops outside the noise", ""]
-    if BASELINE not in conditions:
+    if not data["has_baseline"]:
         out.append("No `none` baseline run found, so drops cannot be assessed.")
-    elif drops:
-        out += [f"- {d}" for d in drops]
+    elif data["drops"]:
+        out += [
+            f"- **{c['group']}** under `{c['condition']}`: {c['k']}/{c['n']} vs baseline "
+            f"{c['baseline_k']}/{c['baseline_n']} (intervals do not overlap)"
+            for c in data["drops"]
+        ]
     else:
         out.append("None. No condition's interval falls entirely below its baseline interval.")
 
+    small = [c for c in data["cells"] if c["small_sample"]]
     if small:
         out += ["", f"## Small samples (n < {min_n})", "", "Treat these cells as signals to test, not estimates.", ""]
-        out += [f"- {s}" for s in small]
+        out += [f"- {c['group']} / {c['condition']}: n = {c['n']}" for c in small]
 
     out += ["", "## Runs", "", "| condition | task | model | created | status | log |", "|---|---|---|---|---|---|"]
-    for r in sorted(runs, key=lambda r: (r["condition"] != BASELINE, r["condition"])):
+    for r in data["runs"]:
         out.append(f"| {r['condition']} | {r['task']} | {r['model']} | {r['created']} | {r['status']} | {r['log']} |")
     if data["skipped"]:
         out += ["", f"{data['skipped']} samples had no usable score and were skipped."]

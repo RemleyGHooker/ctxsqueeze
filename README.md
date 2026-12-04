@@ -63,6 +63,8 @@ Output from the toy eval in `examples/needle.py`, where the fact needed to answe
 | fact_at_middle | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] |
 | fact_at_start | 6/6 1.00 [0.61, 1.00] | 6/6 1.00 [0.61, 1.00] | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] |
 
+For a plotting script or a notebook, get the same numbers as data: `ctxsqueeze report logs/squeeze --group-by category --format json`, or `ctxsqueeze.build_report_data(...)` in Python. Each cell carries k, n, rate, the interval, and flags for a small sample and for a drop below baseline.
+
 The report also lists drops whose interval falls entirely below the baseline interval, flags cells with fewer than 30 samples, and records the model, date, and log file for every run.
 
 ## Limits
