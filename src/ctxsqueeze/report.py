@@ -136,6 +136,35 @@ def build_report_data(
     }
 
 
+CSV_COLUMNS = ("group", "condition", "mode", "keep", "k", "n", "rate", "ci_low", "ci_high",
+               "small_sample", "drop", "baseline_k", "baseline_n")
+
+
+def build_report_csv(log_dir: str | Path, group_by: str | None = None, scorer: str | None = None, min_n: int = 30) -> str:
+    """The report cells as CSV, one row per (group, condition).
+
+    `condition` is split into `mode` and `keep` so a sweep plots directly:
+    keep on the x axis, rate on the y axis, one line per group. The baseline
+    row has mode `none` and keep 1.
+    """
+    import csv
+    import io
+
+    data = build_report_data(log_dir, group_by, scorer, min_n)
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=CSV_COLUMNS, lineterminator="\n")
+    writer.writeheader()
+    for cell in data["cells"]:
+        mode, _, keep = cell["condition"].partition("@")
+        row = {**cell, "mode": mode, "keep": keep if keep else "1"}
+        for key in ("rate", "ci_low", "ci_high"):
+            row[key] = f"{cell[key]:.4f}"
+        for key in ("baseline_k", "baseline_n"):
+            row[key] = "" if cell[key] is None else cell[key]
+        writer.writerow(row)
+    return buf.getvalue()
+
+
 def build_report(log_dir: str | Path, group_by: str | None = None, scorer: str | None = None, min_n: int = 30) -> str:
     """Markdown report: counts, rates, Wilson intervals, and flagged drops."""
     data = build_report_data(log_dir, group_by, scorer, min_n)

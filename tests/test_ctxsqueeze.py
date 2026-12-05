@@ -138,6 +138,20 @@ class EndToEndTests(unittest.TestCase):
                                   "--format", "json"], capture_output=True, text=True, check=True)
             self.assertEqual(json.loads(cli.stdout)["cells"], json.loads(json.dumps(data))["cells"])
 
+            import csv as csvmod
+            import io
+            from ctxsqueeze import build_report_csv
+            rows = list(csvmod.DictReader(io.StringIO(build_report_csv(d, group_by="category"))))
+            self.assertEqual(len(rows), 12)
+            base = next(r for r in rows if r["group"] == "fact_at_end" and r["condition"] == "none")
+            self.assertEqual((base["mode"], base["keep"], base["k"], base["n"], base["rate"]), ("none", "1", "6", "6", "1.0000"))
+            row = next(r for r in rows if r["group"] == "fact_at_end" and r["condition"] == "head@0.25")
+            self.assertEqual((row["mode"], row["keep"], row["k"], row["rate"], row["drop"], row["baseline_n"]),
+                             ("head", "0.25", "0", "0.0000", "True", "6"))
+            cli_csv = subprocess.run([sys.executable, "-m", "ctxsqueeze.cli", "report", d, "--group-by", "category",
+                                      "--format", "csv"], capture_output=True, text=True, check=True)
+            self.assertTrue(cli_csv.stdout.startswith("group,condition,mode,keep,k,n,rate,ci_low,ci_high,"))
+
     def test_two_hop_needs_both_facts(self):
         from two_hop import two_hop_base
 

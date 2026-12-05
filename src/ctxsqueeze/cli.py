@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from .report import build_report, build_report_data
+from .report import build_report, build_report_csv, build_report_data
 
 
 def main() -> int:
@@ -15,11 +15,13 @@ def main() -> int:
     rp.add_argument("--group-by", help="Sample metadata key to group by (for example: category).")
     rp.add_argument("--scorer", help="Scorer name to read. Defaults to the first scorer on each sample.")
     rp.add_argument("--min-n", type=int, default=30, help="Flag cells with fewer samples than this.")
-    rp.add_argument("--format", choices=("markdown", "json"), default="markdown", help="Output format (default markdown).")
+    rp.add_argument("--format", choices=("markdown", "json", "csv"), default="markdown", help="Output format (default markdown).")
     rp.add_argument("-o", "--out", type=Path, help="Write the report to this file instead of stdout.")
     args = ap.parse_args()
     if args.format == "json":
         report = json.dumps(build_report_data(args.log_dir, args.group_by, args.scorer, args.min_n), indent=2) + "\n"
+    elif args.format == "csv":
+        report = build_report_csv(args.log_dir, args.group_by, args.scorer, args.min_n)
     else:
         report = build_report(args.log_dir, args.group_by, args.scorer, args.min_n)
     if args.out:
