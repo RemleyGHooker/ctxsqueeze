@@ -199,6 +199,25 @@ class EndToEndTests(unittest.TestCase):
             self.assertEqual([by[("fact_at_middle", c)] for c in data["conditions"]], [6, 6, 6, 0, 0])
             self.assertEqual([by[("fact_at_end", c)] for c in data["conditions"]], [6, 0, 0, 0, 0])
 
+            from ctxsqueeze import build_report_csv
+            from plot_sweep import load_curves, plot
+            csv_path = Path(d) / "sweep.csv"
+            csv_path.write_text(build_report_csv(d, group_by="category"), encoding="utf-8")
+            mode, curves = load_curves(csv_path)
+            self.assertEqual(mode, "head")
+            self.assertEqual([p["keep"] for p in curves["fact_at_middle"]], [1.0, 0.9, 0.6, 0.25, 0.1])
+            self.assertEqual([p["rate"] for p in curves["fact_at_middle"]], [1.0, 1.0, 1.0, 0.0, 0.0])
+            self.assertTrue(all(p["small_sample"] for p in curves["fact_at_end"]))
+            with self.assertRaises(ValueError):
+                load_curves(csv_path, mode="tail")
+            try:
+                import matplotlib  # noqa: F401
+            except ImportError:
+                return
+            png = plot(csv_path, Path(d) / "sweep.png")
+            self.assertEqual(png.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+            self.assertGreater(png.stat().st_size, 5000)
+
     def test_single_paragraph_prompt_compresses_and_keeps_question(self):
         from inspect_ai import Task
         from inspect_ai.dataset import Sample
