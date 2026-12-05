@@ -218,6 +218,18 @@ class EndToEndTests(unittest.TestCase):
             self.assertEqual(png.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
             self.assertGreater(png.stat().st_size, 5000)
 
+    def test_first_run_script_writes_reports(self):
+        from first_run import run
+
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "fr"
+            written = run("mockllm/model", out, "head", (0.5, 0.25), display="none")
+            names = {str(p.relative_to(out)) for p in written}
+            self.assertTrue({"needle/report.md", "needle/report.csv", "two_hop/report.md", "two_hop/report.csv"} <= names)
+            self.assertEqual(len((out / "needle" / "report.csv").read_text().splitlines()), 1 + 3 * 3)
+            with self.assertRaises(SystemExit):  # refuses to mix a second run into the same logs
+                run("mockllm/model", out, "head", (0.5,), display="none")
+
     def test_single_paragraph_prompt_compresses_and_keeps_question(self):
         from inspect_ai import Task
         from inspect_ai.dataset import Sample

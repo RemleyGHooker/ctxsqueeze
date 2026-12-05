@@ -82,6 +82,8 @@ Output from the toy eval in `examples/needle.py`, where the fact needed to answe
 
 For a plotting script or a notebook, get the same numbers as data: `ctxsqueeze report logs/squeeze --group-by category --format json`, or `ctxsqueeze.build_report_data(...)` in Python. Each cell carries k, n, rate, the interval, and flags for a small sample and for a drop below baseline. `--format csv` gives one row per cell with the condition split into `mode` and `keep`, so a sweep plots directly in a spreadsheet or pandas: keep on the x axis, rate on the y axis, one line per group.
 
+To try all of this on a real model in one command, run `python examples/first_run.py --model <provider/model> --out first_run`. It sweeps both example evals (180 short model calls with the defaults) and writes a report, a CSV and a figure for each.
+
 `examples/plot_sweep.py` turns that CSV into a figure: `python examples/plot_sweep.py sweep.csv -o sweep.png`. One line per group with a band for the 95% interval, and hollow points wherever the sample is small. It needs matplotlib; nothing else in the package does.
 
 The report also lists drops whose interval falls entirely below the baseline interval, flags cells with fewer than 30 samples, and records the model, date, and log file for every run.
