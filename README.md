@@ -2,7 +2,9 @@
 
 Rerun any [Inspect](https://inspect.aisi.org.uk/) eval with its context compressed, and see which categories of task break.
 
-Agents summarize and truncate their own context all the time. Average scores hide what that costs: some kinds of task survive compression and others collapse. ctxsqueeze wraps an existing eval, applies a compression mode before the eval's own solver runs, and reports results per category with raw counts and confidence intervals.
+Agents summarize and truncate their own context all the time. An average score can hide what that costs if some kinds of task are hit harder than others. Whether they are, for a given eval and model, is the question this tool is for. ctxsqueeze wraps an existing eval, applies a compression mode before the eval's own solver runs, and reports results per category with raw counts and confidence intervals.
+
+**Status:** every table below comes from a scripted stand-in model. No version has been run against a real model yet.
 
 ## Install
 
@@ -10,7 +12,24 @@ Agents summarize and truncate their own context all the time. Average scores hid
 pip install git+https://github.com/RemleyGHooker/ctxsqueeze
 ```
 
-## Use
+## Try it
+
+From a clone of this repository, one command runs both example evals against a real model:
+
+```
+pip install -e . matplotlib
+python examples/first_run.py --model <provider/model> --out first_run
+```
+
+It sweeps four compression levels plus the baseline (180 short model calls with the defaults, printed before it starts) and writes a report, a CSV and a figure for each example. The report is a table like this one, with a count and a 95% interval in every cell:
+
+| category | none | head@0.75 | head@0.5 | head@0.25 | head@0.1 |
+|---|---|---|---|---|---|
+| fact_at_end | k/n rate [low, high] | ... | ... | ... | ... |
+| fact_at_middle | ... | ... | ... | ... | ... |
+| fact_at_start | ... | ... | ... | ... | ... |
+
+## Use on your own eval
 
 Wrap a task you already have. Pass the task function, not an instance:
 
@@ -81,8 +100,6 @@ Output from the toy eval in `examples/needle.py`, where the fact needed to answe
 | split | 6/6 1.00 [0.61, 1.00] | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] | 0/6 0.00 [0.00, 0.39] |
 
 For a plotting script or a notebook, get the same numbers as data: `ctxsqueeze report logs/squeeze --group-by category --format json`, or `ctxsqueeze.build_report_data(...)` in Python. Each cell carries k, n, rate, the interval, and flags for a small sample and for a drop below baseline. `--format csv` gives one row per cell with the condition split into `mode` and `keep`, so a sweep plots directly in a spreadsheet or pandas: keep on the x axis, rate on the y axis, one line per group.
-
-To try all of this on a real model in one command, run `python examples/first_run.py --model <provider/model> --out first_run`. It sweeps both example evals (180 short model calls with the defaults) and writes a report, a CSV and a figure for each.
 
 `examples/plot_sweep.py` turns that CSV into a figure: `python examples/plot_sweep.py sweep.csv -o sweep.png`. One line per group with a band for the 95% interval, and hollow points wherever the sample is small. It needs matplotlib; nothing else in the package does.
 

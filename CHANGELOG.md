@@ -2,6 +2,9 @@
 
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
+## 0.8.2 (2026-12-06)
+- README: a Try it section near the top with the one-command first run; a status line saying no table comes from a real model; the introduction no longer asserts that some task types collapse under compression, which nothing here has measured.
+
 ## 0.8.1 (2026-12-05)
 - Added this changelog.
 
