@@ -2,6 +2,12 @@
 
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
+## 0.9.0 (2026-12-08)
+- Every sample now records whether the text it needs survived compression (`needed_in_original`, `needed_survived`). The needed text is the target, or the strings in the sample's `ctxsqueeze_needs` metadata.
+- The report has a new section, "Was the needed text still in the prompt?", that splits each cell into text kept and text cut with the correct count for each, and lists cells decided by compression and not by the model. JSON and CSV carry the same counts (`kept_k`, `kept_n`, `cut_k`, `cut_n`, `decided_by_compression`).
+- `examples/two_hop.py` marks both facts as needed.
+- README says plainly that both examples place the facts at fixed positions, so their `head`, `tail` and `ends` results are decided by construction and a first run on a real model checks the setup, not the model. This came from finding the same kind of flaw in another project's harness.
+
 ## 0.8.2 (2026-12-06)
 - README: a Try it section near the top with the one-command first run; a status line saying no table comes from a real model; the introduction no longer asserts that some task types collapse under compression, which nothing here has measured.
 

@@ -17,6 +17,36 @@ DEFAULT_SUMMARY_INSTRUCTION = (
 )
 
 METADATA_KEY = "ctxsqueeze"
+NEEDS_KEY = "ctxsqueeze_needs"
+
+
+def needed_text(state_metadata: dict, target_text: str) -> list[str]:
+    """The strings a sample needs in its prompt to be answerable.
+
+    Taken from the sample's `ctxsqueeze_needs` metadata (a string or a list of
+    strings) when present, otherwise the target text itself.
+    """
+    needs = (state_metadata or {}).get(NEEDS_KEY)
+    if needs is None:
+        needs = [target_text] if target_text else []
+    elif isinstance(needs, str):
+        needs = [needs]
+    return [str(n) for n in needs if str(n)]
+
+
+def survival(needs: list[str], original: str, compressed: str) -> tuple[bool | None, bool | None]:
+    """(needed text was in the original prompt, it is all still in the compressed one).
+
+    Both are None when the sample names nothing it needs. The second is None
+    when the text was not in the original to begin with, since compression
+    cannot be blamed for removing what was never there.
+    """
+    if not needs:
+        return (None, None)
+    in_original = all(n in original for n in needs)
+    if not in_original:
+        return (False, None)
+    return (True, all(n in compressed for n in needs))
 
 
 @solver
@@ -45,6 +75,14 @@ def squeeze(
 
     For llm_summary the summarizer is the model bound to the "compressor"
     role (`--model-role compressor=...`), or the task model if none is bound.
+
+    Each sample's metadata records whether the text it needs was still in the
+    prompt after compression (`needed_survived`), so the report can separate
+    "the answer was cut" from "the answer was there and the model missed it".
+    The needed text is the sample's `ctxsqueeze_needs` metadata (a string or a
+    list of strings, all of which must be present) or, without it, the target.
+    The check is an exact substring match, so under llm_summary a paraphrased
+    fact counts as cut.
     """
     if mode not in MODES:
         raise ValueError(f"unknown mode {mode!r}; expected one of {MODES}")
@@ -74,6 +112,7 @@ def squeeze(
         elif mode == "none":
             compressed = original
         state.user_prompt.text = compressed
+        in_original, survived = survival(needed_text(state.metadata, state.target.text), original, compressed)
         state.metadata[METADATA_KEY] = {
             "mode": mode,
             "keep": keep,
@@ -81,6 +120,8 @@ def squeeze(
             "unit": used_unit,
             "original_chars": len(original),
             "compressed_chars": len(compressed),
+            "needed_in_original": in_original,
+            "needed_survived": survived,
         }
         return state
 

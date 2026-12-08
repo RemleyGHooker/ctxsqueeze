@@ -21,7 +21,7 @@ pip install -e . matplotlib
 python examples/first_run.py --model <provider/model> --out first_run
 ```
 
-It sweeps four compression levels plus the baseline (180 short model calls with the defaults, printed before it starts) and writes a report, a CSV and a figure for each example. The report is a table like this one, with a count and a 95% interval in every cell:
+It sweeps four compression levels plus the baseline (180 short model calls with the defaults, printed before it starts) and writes a report, a CSV and a figure for each example. The two examples are built so that compression decides most cells by construction (see "About the two examples" below), so treat the first run as a check of your setup, not as a result. The report is a table like this one, with a count and a 95% interval in every cell:
 
 | category | none | head@0.75 | head@0.5 | head@0.25 | head@0.1 |
 |---|---|---|---|---|---|
@@ -98,6 +98,25 @@ Output from the toy eval in `examples/needle.py`, where the fact needed to answe
 | both_at_end | 6/6 1.00 [0.61, 1.00] | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] | 6/6 1.00 [0.61, 1.00] |
 | both_at_start | 6/6 1.00 [0.61, 1.00] | 6/6 1.00 [0.61, 1.00] | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] |
 | split | 6/6 1.00 [0.61, 1.00] | 6/6 1.00 [0.61, 1.00] | 0/6 0.00 [0.00, 0.39] | 0/6 0.00 [0.00, 0.39] |
+
+### Was the answer cut, or did the model miss it?
+
+A wrong answer under compression can mean two things: the compression removed the text the sample needs, or the text was still there and the model failed anyway. Only the second is a result about the model. ctxsqueeze records, for every sample, whether its needed text survived, and the report adds a section that splits each cell:
+
+| category | condition | text kept | correct when kept | text cut | correct when cut |
+|---|---|---|---|---|---|
+| fact_at_end | head@0.25 | 0/6 | - | 6/6 | 0/6 |
+| fact_at_start | head@0.25 | 6/6 | 6/6 | 0/6 | - |
+
+A cell where the text was cut from every sample is listed as "decided by compression, not by the model". The needed text is the sample's target by default. When an answer depends on more than the target string, name it in the sample's metadata, as `examples/two_hop.py` does:
+
+```python
+Sample(input=..., target=code, metadata={"ctxsqueeze_needs": [fact_a, fact_b]})
+```
+
+The check is an exact substring match. Under `llm_summary` a fact the summarizer paraphrased counts as cut, so read that column as a lower bound there. "Correct when cut" above zero means the model answered without the text: a guess, a leak elsewhere in the prompt, or a scorer that is too lenient.
+
+**About the two examples.** In both, where the facts sit is the category, so under `head`, `tail` and `ends` every cell is decided by compression by design. Running them on a real model checks that the tool and your setup work. It cannot show how a model degrades, and the drops it prints are properties of the layout. For that question use an eval where the needed text is not at a fixed position, and read the "correct when kept" column.
 
 For a plotting script or a notebook, get the same numbers as data: `ctxsqueeze report logs/squeeze --group-by category --format json`, or `ctxsqueeze.build_report_data(...)` in Python. Each cell carries k, n, rate, the interval, and flags for a small sample and for a drop below baseline. `--format csv` gives one row per cell with the condition split into `mode` and `keep`, so a sweep plots directly in a spreadsheet or pandas: keep on the x axis, rate on the y axis, one line per group.
 

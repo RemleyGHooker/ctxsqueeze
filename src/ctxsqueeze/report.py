@@ -37,6 +37,9 @@ def collect(log_dir: str | Path, group_by: str | None = None, scorer: str | None
     """Read every log in `log_dir` and count correct/total per (group, condition)."""
     to_float = value_to_float()
     counts: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+    # [correct, total] among samples whose needed text was kept / was cut by compression
+    kept: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+    cut: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
     runs: list[dict[str, Any]] = []
     skipped = 0
     for info in list_eval_logs(str(log_dir)):
@@ -71,7 +74,12 @@ def collect(log_dir: str | Path, group_by: str | None = None, scorer: str | None
             cell = counts[group][condition]
             cell[0] += int(ok)
             cell[1] += 1
-    return {"counts": counts, "runs": runs, "skipped": skipped}
+            survived = ((sample.metadata or {}).get(METADATA_KEY) or {}).get("needed_survived")
+            if survived is True or survived is False:
+                side = (kept if survived else cut)[group][condition]
+                side[0] += int(ok)
+                side[1] += 1
+    return {"counts": counts, "runs": runs, "skipped": skipped, "kept": kept, "cut": cut}
 
 
 def _condition_order(condition: str) -> tuple:
@@ -91,7 +99,10 @@ def build_report_data(
     Keys: group_by, min_n, baseline, has_baseline, conditions, cells, drops,
     runs, skipped. Each cell is one (group, condition) pair with k, n, rate,
     ci_low, ci_high, small_sample and drop (True when the cell's interval lies
-    entirely below the baseline interval for that group).
+    entirely below the baseline interval for that group). kept_n and cut_n count
+    the samples whose needed text survived compression or was removed by it,
+    with kept_k and cut_k the correct answers among each; decided_by_compression
+    is True when the needed text was removed from every sample in the cell.
     """
     data = collect(log_dir, group_by, scorer)
     counts, runs = data["counts"], data["runs"]
@@ -105,6 +116,8 @@ def build_report_data(
             if n == 0:
                 continue
             lo, hi = wilson_interval(k, n)
+            kept_k, kept_n = data["kept"][group].get(cond, [0, 0])
+            cut_k, cut_n = data["cut"][group].get(cond, [0, 0])
             cells.append(
                 {
                     "group": group,
@@ -118,6 +131,13 @@ def build_report_data(
                     "drop": bool(cond != BASELINE and base_ci and hi < base_ci[0]),
                     "baseline_k": base[0] if base_ci else None,
                     "baseline_n": base[1] if base_ci else None,
+                    "kept_k": kept_k,
+                    "kept_n": kept_n,
+                    "cut_k": cut_k,
+                    "cut_n": cut_n,
+                    # every tracked sample lost the text it needed: the cell
+                    # reflects what compression removed, not what the model can do
+                    "decided_by_compression": bool(cond != BASELINE and cut_n > 0 and cut_n == n),
                 }
             )
     return {
@@ -137,7 +157,8 @@ def build_report_data(
 
 
 CSV_COLUMNS = ("group", "condition", "mode", "keep", "k", "n", "rate", "ci_low", "ci_high",
-               "small_sample", "drop", "baseline_k", "baseline_n")
+               "small_sample", "drop", "baseline_k", "baseline_n",
+               "kept_k", "kept_n", "cut_k", "cut_n", "decided_by_compression")
 
 
 def build_report_csv(log_dir: str | Path, group_by: str | None = None, scorer: str | None = None, min_n: int = 30) -> str:
@@ -196,6 +217,36 @@ def build_report(log_dir: str | Path, group_by: str | None = None, scorer: str |
         ]
     else:
         out.append("None. No condition's interval falls entirely below its baseline interval.")
+
+    tracked = [c for c in data["cells"] if c["condition"] != BASELINE and (c["kept_n"] or c["cut_n"])]
+    if tracked:
+        out += [
+            "",
+            "## Was the needed text still in the prompt?",
+            "",
+            "A wrong answer can mean two different things: compression removed the text the",
+            "sample needs, or the text was still there and the model missed it. Only the",
+            "second says anything about the model. Exact substring match on each sample's",
+            "needed text (its `ctxsqueeze_needs` metadata, or the target).",
+            "",
+            "| " + (group_by or "group") + " | condition | text kept | correct when kept | text cut | correct when cut |",
+            "|---|---|---|---|---|---|",
+        ]
+        for c in tracked:
+            when_kept = f"{c['kept_k']}/{c['kept_n']}" if c["kept_n"] else "-"
+            when_cut = f"{c['cut_k']}/{c['cut_n']}" if c["cut_n"] else "-"
+            out.append(f"| {c['group']} | {c['condition']} | {c['kept_n']}/{c['n']} | {when_kept} | {c['cut_n']}/{c['n']} | {when_cut} |")
+        decided = [c for c in tracked if c["decided_by_compression"]]
+        if decided:
+            out += [
+                "",
+                "Decided by compression, not by the model (the needed text was removed from every sample):",
+                "",
+            ]
+            out += [f"- {c['group']} under `{c['condition']}`" for c in decided]
+            flagged = [c for c in decided if c["drop"]]
+            if flagged:
+                out += ["", "Every such cell that also appears under \"Drops outside the noise\" is a property of the dataset layout. Do not report it as a model result."]
 
     small = [c for c in data["cells"] if c["small_sample"]]
     if small:

@@ -134,6 +134,25 @@ class EndToEndTests(unittest.TestCase):
             ])
             self.assertEqual(len(data["runs"]), 4)
 
+            # survival: was the needed text (here the target code) still in the prompt?
+            self.assertEqual((cell["kept_n"], cell["cut_n"], cell["cut_k"]), (0, 6, 0))
+            self.assertTrue(cell["decided_by_compression"])
+            start = next(c for c in data["cells"] if c["group"] == "fact_at_start" and c["condition"] == "head@0.25")
+            self.assertEqual((start["kept_k"], start["kept_n"], start["cut_n"]), (6, 6, 0))
+            self.assertFalse(start["decided_by_compression"])
+            summ = next(c for c in data["cells"] if c["group"] == "fact_at_middle" and c["condition"] == "llm_summary@0.25")
+            self.assertEqual((summ["kept_k"], summ["kept_n"]), (6, 6))  # the scripted summary quotes the fact
+            base_cell = next(c for c in data["cells"] if c["group"] == "fact_at_end" and c["condition"] == "none")
+            self.assertEqual((base_cell["kept_n"], base_cell["cut_n"]), (6, 0))
+            self.assertFalse(base_cell["decided_by_compression"])
+            self.assertIn("## Was the needed text still in the prompt?", report)
+            self.assertIn("| fact_at_end | head@0.25 | 0/6 | - | 6/6 | 0/6 |", report)
+            self.assertIn("- fact_at_end under `head@0.25`", report)
+            self.assertIn("Do not report it as a model result.", report)
+            by_id = {smp.id: smp.metadata["ctxsqueeze"] for smp in head_log.samples}
+            self.assertEqual((by_id["start-0"]["needed_in_original"], by_id["start-0"]["needed_survived"]), (True, True))
+            self.assertEqual(by_id["end-0"]["needed_survived"], False)
+
             cli = subprocess.run([sys.executable, "-m", "ctxsqueeze.cli", "report", d, "--group-by", "category",
                                   "--format", "json"], capture_output=True, text=True, check=True)
             self.assertEqual(json.loads(cli.stdout)["cells"], json.loads(json.dumps(data))["cells"])
@@ -252,6 +271,41 @@ class EndToEndTests(unittest.TestCase):
             self.assertIn("words omitted", text)
             self.assertNotIn("amber-41", text)
             self.assertLess(len(text), len(prompt) / 2)
+
+    def test_survival_helpers(self):
+        from ctxsqueeze.solver import needed_text, survival
+
+        self.assertEqual(needed_text({}, "amber-41"), ["amber-41"])
+        self.assertEqual(needed_text({"ctxsqueeze_needs": "fact a"}, "x"), ["fact a"])
+        self.assertEqual(needed_text({"ctxsqueeze_needs": ["a", "", "b"]}, "x"), ["a", "b"])
+        self.assertEqual(needed_text({}, ""), [])
+        self.assertEqual(survival([], "abc", "a"), (None, None))
+        self.assertEqual(survival(["b"], "abc", "ab"), (True, True))
+        self.assertEqual(survival(["b", "c"], "abc", "ab"), (True, False))  # all must survive
+        self.assertEqual(survival(["z"], "abc", "ab"), (False, None))  # never there: not compression's doing
+
+    def test_guessing_model_shows_up_as_correct_when_cut(self):
+        """A model that answers without the fact is visible: correct although the text was cut."""
+        from needle import needle_base
+
+        def respond(input, tools, tool_choice, config):
+            return ModelOutput.from_content("mockllm/model", "amber-41")  # always the first code
+
+        with tempfile.TemporaryDirectory() as d:
+            inspect_eval([squeezed(needle_base, "none"), squeezed(needle_base, "head", keep=0.25)],
+                         model=get_model("mockllm/model", custom_outputs=respond), log_dir=d, display="none")
+            data = build_report_data(d, group_by="category")
+            cell = next(c for c in data["cells"] if c["group"] == "fact_at_end" and c["condition"] == "head@0.25")
+            self.assertEqual((cell["cut_n"], cell["cut_k"]), (6, 1))
+            self.assertIn("| fact_at_end | head@0.25 | 0/6 | - | 6/6 | 1/6 |", build_report(d, group_by="category"))
+
+    def test_two_hop_marks_both_facts_as_needed(self):
+        from two_hop import two_hop_base
+
+        sample = next(s for s in two_hop_base().dataset if s.id == "split-0")
+        needs = sample.metadata["ctxsqueeze_needs"]
+        self.assertEqual(len(needs), 2)
+        self.assertTrue(all(n in sample.input for n in needs))
 
     def test_empty_dir(self):
         with tempfile.TemporaryDirectory() as d:

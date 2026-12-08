@@ -50,13 +50,17 @@ def _sample(case: tuple[str, str, str, str], placement: str, idx: int) -> Sample
     at_a, at_b = PLACEMENTS[placement]
     lines = list(FILLER)
     lines[N_FILLER // 2] = f"Note: the door code for room {decoy_room} is {decoy_code}."
-    lines[at_a] = f"Note: the archive is kept in room {room}."
-    lines[at_b] = f"Note: the door code for room {room} is {code}."
+    fact_a = f"Note: the archive is kept in room {room}."
+    fact_b = f"Note: the door code for room {room} is {code}."
+    lines[at_a] = fact_a
+    lines[at_b] = fact_b
     return Sample(
         input="\n".join(lines) + "\n" + QUESTION,
         target=code,
         id=f"{placement}-{idx}",
-        metadata={"category": placement},
+        # both facts must survive compression for the sample to be answerable;
+        # ctxsqueeze records whether they did, and the report shows it
+        metadata={"category": placement, "ctxsqueeze_needs": [fact_a, fact_b]},
     )
 
 
