@@ -307,6 +307,71 @@ class EndToEndTests(unittest.TestCase):
         self.assertEqual(len(needs), 2)
         self.assertTrue(all(n in sample.input for n in needs))
 
+    def test_scattered_seed_is_used_recorded_and_repeatable(self):
+        from scattered import DEFAULT_SEED, build_samples
+
+        a, again, other = build_samples(7), build_samples(7), build_samples(8)
+        self.assertEqual(DEFAULT_SEED, 7)
+        self.assertEqual(len(a), 18)  # first_run.py counts on 18 samples per example
+        self.assertEqual([s.input for s in a], [s.input for s in again])           # one seed repeats exactly
+        self.assertNotEqual([s.metadata["needed_position"] for s in a],
+                            [s.metadata["needed_position"] for s in other])        # another seed moves the lines
+        for s in a:
+            self.assertEqual(s.metadata["seed"], 7)
+            needed = s.metadata["ctxsqueeze_needs"][0]
+            lines = s.input.split("\n")
+            self.assertEqual(lines.count(needed), 1)
+            self.assertAlmostEqual(lines.index(needed) / (len(lines) - 2), s.metadata["needed_position"], places=3)
+            self.assertIn(s.target, needed)
+            n = int(s.metadata["category"].split("_")[1])
+            self.assertEqual(sum(l.startswith("Note: the access code for") for l in lines), n + 1)
+        # position is spread inside every category, so position and category are not the same variable
+        for cat in ("distractors_0", "distractors_1", "distractors_3"):
+            pos = sorted(s.metadata["needed_position"] for s in a if s.metadata["category"] == cat)
+            self.assertLess(pos[0], 0.2)
+            self.assertGreater(pos[-1], 0.8)
+
+    def test_scattered_is_never_decided_by_compression(self):
+        """Under head, tail and ends, every category keeps the needed line in some samples and loses it in others."""
+        from scattered import build_samples, scattered_base
+
+        def place_reader(careful: bool):
+            def respond(input, tools, tool_choice, config):
+                text = "\n".join(m.text for m in input)
+                asked = re.search(r"access code for the ([\w ]+)\?", text).group(1)
+                notes = re.findall(r"access code for the ([\w ]+) is ([\w-]+)\.", text)
+                if careful:
+                    found = [code for place, code in notes if place == asked]
+                else:
+                    found = [code for _, code in notes]  # grabs the first note it sees, whichever place it is for
+                return ModelOutput.from_content("mockllm/model", found[0] if found else "I cannot find it.")
+            return get_model("mockllm/model", custom_outputs=respond)
+
+        for seed in (7, 8, 9):
+            self.assertEqual(len(build_samples(seed)), 18)
+        results = {}
+        for careful in (True, False):
+            with tempfile.TemporaryDirectory() as d:
+                tasks = [squeezed(scattered_base, "none")] + [squeezed(scattered_base, m, keep=k)
+                                                              for m in ("head", "tail", "ends") for k in (0.25, 0.5, 0.75)]
+                logs = inspect_eval(tasks, model=place_reader(careful), log_dir=d, display="none")
+                self.assertTrue(all(log.status == "success" for log in logs))
+                data = build_report_data(d, group_by="category")
+                compressed = [c for c in data["cells"] if c["condition"] != "none"]
+                self.assertEqual(len(compressed), 27)  # 3 categories x 9 conditions
+                for c in compressed:
+                    self.assertGreater(c["kept_n"], 0, c)
+                    self.assertGreater(c["cut_n"], 0, c)
+                    self.assertEqual(c["kept_n"] + c["cut_n"], 6)
+                    self.assertFalse(c["decided_by_compression"])
+                    self.assertEqual(c["cut_k"], 0 if careful else c["cut_k"])
+                results[careful] = {(c["group"], c["condition"]): (c["kept_k"], c["kept_n"]) for c in compressed}
+                self.assertNotIn("Decided by compression", build_report(d, group_by="category"))
+        # a careful reader is right whenever the line is there; a careless one is not, once look-alikes are present
+        self.assertTrue(all(k == n for k, n in results[True].values()))
+        self.assertTrue(all(k == n for (group, _), (k, n) in results[False].items() if group == "distractors_0"))
+        self.assertTrue(any(k < n for (group, _), (k, n) in results[False].items() if group == "distractors_3"))
+
     def test_empty_dir(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertIn("No ctxsqueeze logs found", build_report(d))

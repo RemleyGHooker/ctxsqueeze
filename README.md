@@ -118,6 +118,15 @@ The check is an exact substring match. Under `llm_summary` a fact the summarizer
 
 **About the two examples.** In both, where the facts sit is the category, so under `head`, `tail` and `ends` every cell is decided by compression by design. Running them on a real model checks that the tool and your setup work. It cannot show how a model degrades, and the drops it prints are properties of the layout. For that question use an eval where the needed text is not at a fixed position, and read the "correct when kept" column.
 
+`examples/scattered.py` is that eval. The needed line lands in a different place in every sample, drawn from a seeded generator (the seed is a task parameter, it is used, and it is stored in each sample's metadata with the position it produced). The category is the number of look-alike lines in the context: none, one or three. Under `head`, `tail` and `ends` every category keeps the line in some samples and loses it in others, which a test enforces, so no cell is decided by compression and "correct when kept" measures whether the model picks the right line when it is there. It has 18 samples, like the other two. Run it with the first-run script by adding `--scattered` (90 more model calls with the default fractions), or on its own:
+
+```
+inspect eval-set examples/scattered.py --model <provider/model> --log-dir logs/scattered
+ctxsqueeze report logs/scattered --group-by category
+```
+
+It is still a synthetic lookup task with 6 samples per category, so it can show a large difference between categories and nothing subtle.
+
 For a plotting script or a notebook, get the same numbers as data: `ctxsqueeze report logs/squeeze --group-by category --format json`, or `ctxsqueeze.build_report_data(...)` in Python. Each cell carries k, n, rate, the interval, and flags for a small sample and for a drop below baseline. `--format csv` gives one row per cell with the condition split into `mode` and `keep`, so a sweep plots directly in a spreadsheet or pandas: keep on the x axis, rate on the y axis, one line per group.
 
 `examples/plot_sweep.py` turns that CSV into a figure: `python examples/plot_sweep.py sweep.csv -o sweep.png`. One line per group with a band for the 95% interval, and hollow points wherever the sample is small. It needs matplotlib; nothing else in the package does.

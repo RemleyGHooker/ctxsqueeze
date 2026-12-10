@@ -14,6 +14,12 @@ Size: each example has 18 samples. With the default four fractions that is
 about 40 short lines and the answer is a few tokens. Nothing here calls a model
 to compress: the `llm_summary` mode is not used.
 
+Those two examples check your setup. They cannot say anything about the model,
+because where the fact sits is the category, so compression decides each cell.
+Add --scattered to run a third example where the needed line moves from sample
+to sample: another 5 x 18 = 90 calls with the default fractions, and the
+"correct when kept" column of its report is a number about the model.
+
 The model name is any Inspect model string (`provider/model-id`). The provider's
 Python package must be installed, for example `pip install anthropic`.
 """
@@ -30,15 +36,19 @@ from inspect_ai import eval as inspect_eval  # noqa: E402
 
 from ctxsqueeze import build_report, build_report_csv, sweep  # noqa: E402
 from needle import needle_base  # noqa: E402
+from scattered import scattered_base  # noqa: E402
 from two_hop import two_hop_base  # noqa: E402
 
 EXAMPLES = {"needle": needle_base, "two_hop": two_hop_base}
+OPTIONAL = {"scattered": scattered_base}
 CALLS_PER_EXAMPLE_RUN = 18
 
 
-def run(model: str, out: Path, mode: str, keeps: tuple[float, ...], display: str = "full") -> list[Path]:
+def run(model: str, out: Path, mode: str, keeps: tuple[float, ...], display: str = "full",
+        scattered: bool = False) -> list[Path]:
     written: list[Path] = []
-    for name, factory in EXAMPLES.items():
+    examples = {**EXAMPLES, **(OPTIONAL if scattered else {})}
+    for name, factory in examples.items():
         log_dir = out / name / "logs"
         if log_dir.exists() and any(log_dir.iterdir()):
             raise SystemExit(f"{log_dir} already holds logs. Choose a new --out so two runs are not mixed in one report.")
@@ -68,11 +78,15 @@ def main() -> int:
     ap.add_argument("--mode", default="head", choices=("head", "tail", "middle", "ends"))
     ap.add_argument("--keeps", type=float, nargs="+", default=[0.75, 0.5, 0.25, 0.1])
     ap.add_argument("--display", default="full", help="Inspect display mode (full, plain, none).")
+    ap.add_argument("--scattered", action="store_true",
+                    help=f"Also run the scattered example, the one whose result is about the model: "
+                         f"{CALLS_PER_EXAMPLE_RUN} more calls per run (90 more with the default fractions).")
     args = ap.parse_args()
     runs = len(set(args.keeps)) + 1
-    total = runs * CALLS_PER_EXAMPLE_RUN * len(EXAMPLES)
-    print(f"{len(EXAMPLES)} examples x {runs} runs x {CALLS_PER_EXAMPLE_RUN} samples = {total} model calls to {args.model}")
-    for path in run(args.model, args.out, args.mode, tuple(args.keeps), args.display):
+    n_examples = len(EXAMPLES) + (len(OPTIONAL) if args.scattered else 0)
+    total = runs * CALLS_PER_EXAMPLE_RUN * n_examples
+    print(f"{n_examples} examples x {runs} runs x {CALLS_PER_EXAMPLE_RUN} samples = {total} model calls to {args.model}")
+    for path in run(args.model, args.out, args.mode, tuple(args.keeps), args.display, scattered=args.scattered):
         print(f"wrote {path}")
     return 0
 

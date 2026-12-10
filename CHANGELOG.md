@@ -2,6 +2,11 @@
 
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
+## 0.10.0 (2026-12-10)
+- New example, `examples/scattered.py`: the needed line is placed at a seeded random position in each sample and the category is the number of look-alike lines, so position and category are separate. A test checks that under `head`, `tail` and `ends` every category has samples that keep the line and samples that lose it, when a quarter, a half or three quarters of the context is kept.
+- `examples/first_run.py --scattered` runs it as a third example (off by default; 90 more model calls with the default fractions).
+- README points to it where it says the first two examples cannot measure a model.
+
 ## 0.9.0 (2026-12-08)
 - Every sample now records whether the text it needs survived compression (`needed_in_original`, `needed_survived`). The needed text is the target, or the strings in the sample's `ctxsqueeze_needs` metadata.
 - The report has a new section, "Was the needed text still in the prompt?", that splits each cell into text kept and text cut with the correct count for each, and lists cells decided by compression and not by the model. JSON and CSV carry the same counts (`kept_k`, `kept_n`, `cut_k`, `cut_n`, `decided_by_compression`).
