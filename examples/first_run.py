@@ -23,7 +23,9 @@ That holds when a quarter or more of the context is kept. At the smallest defaul
 fraction (0.1) only one sample in six still has its line under `head`, and under
 `tail` or `ends` some categories lose it in every sample; the report lists those
 cells under "Decided by compression". Read "correct when kept" from the rows
-where several samples kept the line.
+where several samples kept the line. Six samples per category leaves few of them;
+--scattered-per-category 12 (or up to 60) puts more behind each row at 3 x N
+calls per run.
 
 The model name is any Inspect model string (`provider/model-id`). The provider's
 Python package must be installed, for example `pip install anthropic`.
@@ -41,19 +43,27 @@ from inspect_ai import eval as inspect_eval  # noqa: E402
 
 from ctxsqueeze import build_report, build_report_csv, sweep  # noqa: E402
 from needle import needle_base  # noqa: E402
-from scattered import scattered_base  # noqa: E402
+from scattered import DEFAULT_PER_CATEGORY, MAX_PER_CATEGORY, scattered_base  # noqa: E402
 from two_hop import two_hop_base  # noqa: E402
 
 EXAMPLES = {"needle": needle_base, "two_hop": two_hop_base}
-OPTIONAL = {"scattered": scattered_base}
 CALLS_PER_EXAMPLE_RUN = 18
 DEFAULT_KEEPS = (0.75, 0.5, 0.25, 0.1)
 
 
+def call_count(keeps, scattered: bool = False, per_category: int = DEFAULT_PER_CATEGORY) -> int:
+    """Model calls for one invocation: every example is run once per keep fraction plus once uncompressed."""
+    runs = len(set(keeps)) + 1
+    samples = CALLS_PER_EXAMPLE_RUN * len(EXAMPLES) + (3 * per_category if scattered else 0)
+    return runs * samples
+
+
 def run(model: str, out: Path, mode: str, keeps: tuple[float, ...], display: str = "full",
-        scattered: bool = False) -> list[Path]:
+        scattered: bool = False, per_category: int = DEFAULT_PER_CATEGORY) -> list[Path]:
     written: list[Path] = []
-    examples = {**EXAMPLES, **(OPTIONAL if scattered else {})}
+    examples = dict(EXAMPLES)
+    if scattered:
+        examples["scattered"] = lambda: scattered_base(per_category=per_category)
     for name, factory in examples.items():
         log_dir = out / name / "logs"
         if log_dir.exists() and any(log_dir.iterdir()):
@@ -87,12 +97,25 @@ def main() -> int:
     ap.add_argument("--scattered", action="store_true",
                     help=f"Also run the scattered example, the one whose result is about the model: "
                          f"{CALLS_PER_EXAMPLE_RUN} more calls per run (90 more with the default fractions).")
+    ap.add_argument("--scattered-per-category", type=int, default=None, metavar="N",
+                    help=f"Samples per category in the scattered example (default {DEFAULT_PER_CATEGORY}, "
+                         f"at most {MAX_PER_CATEGORY}). Implies --scattered. It has three categories, so each run "
+                         f"makes 3 x N calls: 12 gives 180 more calls with the default fractions.")
     args = ap.parse_args()
+    scattered = args.scattered or args.scattered_per_category is not None
+    per_category = args.scattered_per_category or DEFAULT_PER_CATEGORY
+    if not 1 <= per_category <= MAX_PER_CATEGORY:
+        ap.error(f"--scattered-per-category must be between 1 and {MAX_PER_CATEGORY}")
     runs = len(set(args.keeps)) + 1
-    n_examples = len(EXAMPLES) + (len(OPTIONAL) if args.scattered else 0)
-    total = runs * CALLS_PER_EXAMPLE_RUN * n_examples
-    print(f"{n_examples} examples x {runs} runs x {CALLS_PER_EXAMPLE_RUN} samples = {total} model calls to {args.model}")
-    for path in run(args.model, args.out, args.mode, tuple(args.keeps), args.display, scattered=args.scattered):
+    total = call_count(args.keeps, scattered, per_category)
+    if scattered and per_category != DEFAULT_PER_CATEGORY:
+        print(f"{runs} runs x ({len(EXAMPLES)} examples x {CALLS_PER_EXAMPLE_RUN} samples + scattered 3 x {per_category} samples) "
+              f"= {total} model calls to {args.model}")
+    else:
+        n_examples = len(EXAMPLES) + (1 if scattered else 0)
+        print(f"{n_examples} examples x {runs} runs x {CALLS_PER_EXAMPLE_RUN} samples = {total} model calls to {args.model}")
+    for path in run(args.model, args.out, args.mode, tuple(args.keeps), args.display, scattered=scattered,
+                    per_category=per_category):
         print(f"wrote {path}")
     return 0
 

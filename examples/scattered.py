@@ -34,24 +34,40 @@ OTHER_PLACES = ["west annex", "roof hatch", "mail room"]
 OTHER_CODES = ["garnet-09", "pewter-64", "sorrel-35"]
 DISTRACTORS = (0, 1, 3)
 DEFAULT_SEED = 7
+DEFAULT_PER_CATEGORY = 6
+
+# More places and codes, for runs with more than six samples per category. The first
+# six of each list are the originals, so the default dataset is unchanged.
+_WINGS = ["north", "south", "east", "west", "upper", "lower"]
+_ROOMS = ["archive", "workshop", "stairwell", "pump room", "cold store", "print shop", "switch room", "tool crib", "plant room"]
+_WORDS = ["basalt", "cedar", "dahlia", "ember", "fennel", "garnet", "heron", "ivory", "jasper", "kestrel",
+          "linden", "marrow", "nickel", "ochre", "poplar", "quartz", "russet", "sable", "thistle", "umber",
+          "violet", "willow", "yarrow", "zircon"]
+ALL_PLACES = PLACES + [f"{w} {r}" for r in _ROOMS for w in _WINGS]
+ALL_CODES = CODES + [f"{w}-{10 + (i * 37) % 90}" for i, w in enumerate(_WORDS * 3)][: len(ALL_PLACES) - len(CODES)]
+MAX_PER_CATEGORY = len(ALL_PLACES)
 
 
 def _note(place: str, code: str) -> str:
     return f"Note: the access code for the {place} is {code}."
 
 
-def build_samples(seed: int = DEFAULT_SEED) -> list[Sample]:
-    """18 samples: 6 per category. Within a category the needed line falls once in
-    each sixth of the context, in a seeded random order and at a seeded random
-    offset, so no compression mode keeps or cuts a whole category."""
+def build_samples(seed: int = DEFAULT_SEED, per_category: int = DEFAULT_PER_CATEGORY) -> list[Sample]:
+    """`per_category` samples in each of three categories (6 by default, so 18).
+    Within a category the context is cut into `per_category` equal slices and the
+    needed line falls once in each, in a seeded random order and at a seeded random
+    offset, so its positions are spread over the whole context."""
+    if not 1 <= per_category <= MAX_PER_CATEGORY:
+        raise ValueError(f"per_category must be between 1 and {MAX_PER_CATEGORY}")
     samples = []
     n = len(FILLER)
+    places, codes = ALL_PLACES[:per_category], ALL_CODES[:per_category]
     for n_distractors in DISTRACTORS:
         rng = random.Random(f"{seed}:{n_distractors}")
-        strata = list(range(len(PLACES)))
+        strata = list(range(per_category))
         rng.shuffle(strata)
-        for idx, (place, code) in enumerate(zip(PLACES, CODES)):
-            width = n / len(PLACES)
+        for idx, (place, code) in enumerate(zip(places, codes)):
+            width = n / per_category
             at = int(strata[idx] * width + rng.random() * width)
             needed = _note(place, code)
             lines = list(FILLER)
@@ -68,25 +84,25 @@ def build_samples(seed: int = DEFAULT_SEED) -> list[Sample]:
     return samples
 
 
-def scattered_base(seed: int = DEFAULT_SEED) -> Task:
-    return Task(dataset=build_samples(seed), solver=generate(), scorer=includes(), name="scattered")
+def scattered_base(seed: int = DEFAULT_SEED, per_category: int = DEFAULT_PER_CATEGORY) -> Task:
+    return Task(dataset=build_samples(seed, per_category), solver=generate(), scorer=includes(), name="scattered")
 
 
 @task
-def scattered_none(seed: int = DEFAULT_SEED) -> Task:
-    return squeezed(lambda: scattered_base(seed), "none")
+def scattered_none(seed: int = DEFAULT_SEED, per_category: int = DEFAULT_PER_CATEGORY) -> Task:
+    return squeezed(lambda: scattered_base(seed, per_category), "none")
 
 
 @task
-def scattered_head(seed: int = DEFAULT_SEED) -> Task:
-    return squeezed(lambda: scattered_base(seed), "head", keep=0.5)
+def scattered_head(seed: int = DEFAULT_SEED, per_category: int = DEFAULT_PER_CATEGORY) -> Task:
+    return squeezed(lambda: scattered_base(seed, per_category), "head", keep=0.5)
 
 
 @task
-def scattered_tail(seed: int = DEFAULT_SEED) -> Task:
-    return squeezed(lambda: scattered_base(seed), "tail", keep=0.5)
+def scattered_tail(seed: int = DEFAULT_SEED, per_category: int = DEFAULT_PER_CATEGORY) -> Task:
+    return squeezed(lambda: scattered_base(seed, per_category), "tail", keep=0.5)
 
 
 @task
-def scattered_ends(seed: int = DEFAULT_SEED) -> Task:
-    return squeezed(lambda: scattered_base(seed), "ends", keep=0.5)
+def scattered_ends(seed: int = DEFAULT_SEED, per_category: int = DEFAULT_PER_CATEGORY) -> Task:
+    return squeezed(lambda: scattered_base(seed, per_category), "ends", keep=0.5)

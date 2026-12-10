@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ctxsqueeze"
-version = "0.10.1"
+version = "0.11.0"
 description = "Rerun any Inspect eval under compressed context and see which categories break."
 readme = "README.md"
 requires-python = ">=3.10"

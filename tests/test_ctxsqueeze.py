@@ -290,6 +290,56 @@ class EndToEndTests(unittest.TestCase):
             self.assertNotIn("under `tail@0.25`", report)
             self.assertNotIn("under `tail@0.5`", report)
 
+    def test_scattered_default_dataset_is_unchanged(self):
+        """per_category defaults to 6 and the default dataset is the one 0.10.x shipped, byte for byte."""
+        import hashlib
+        from scattered import build_samples
+
+        blob = "\x00".join(f"{s.input}|{s.target}|{s.id}" for s in build_samples(7))
+        self.assertEqual(hashlib.sha256(blob.encode()).hexdigest(),
+                         "942e6b4549d75b2e5f5ee4bd65241369460ef52780487b55506cb8e25b041c88")
+        self.assertEqual([s.input for s in build_samples(7, 6)], [s.input for s in build_samples(7)])
+
+    def test_scattered_more_samples_per_category(self):
+        """With 12, 30 and the maximum per category: needed lines are unique, codes cannot be confused, and under
+        head, tail and ends at 0.25, 0.5 and 0.75 every category keeps the line in some samples and loses it in others."""
+        from scattered import ALL_CODES, ALL_PLACES, MAX_PER_CATEGORY, OTHER_CODES, OTHER_PLACES, build_samples
+
+        self.assertEqual(len(set(ALL_PLACES)), len(ALL_PLACES))
+        self.assertFalse(set(ALL_PLACES) & set(OTHER_PLACES))
+        every_code = ALL_CODES + OTHER_CODES
+        self.assertEqual(len(set(every_code)), len(every_code))
+        self.assertFalse([(a, b) for a in every_code for b in every_code if a != b and a in b])  # includes() scorer
+        with self.assertRaises(ValueError):
+            build_samples(7, MAX_PER_CATEGORY + 1)
+        with self.assertRaises(ValueError):
+            build_samples(7, 0)
+        for per in (12, 30, MAX_PER_CATEGORY):
+            samples = build_samples(7, per)
+            self.assertEqual(len(samples), 3 * per)
+            self.assertEqual(len({s.id for s in samples}), 3 * per)
+            for s in samples:
+                needed = s.metadata["ctxsqueeze_needs"][0]
+                self.assertEqual(s.input.split("\n").count(needed), 1)
+                self.assertEqual(s.input.count(s.target), 1)
+            for mode in ("head", "tail", "ends"):
+                for keep in (0.25, 0.5, 0.75):
+                    for cat in ("distractors_0", "distractors_1", "distractors_3"):
+                        group = [s for s in samples if s.metadata["category"] == cat]
+                        kept = 0
+                        for s in group:
+                            context, question = split_context(s.input)
+                            kept += s.metadata["ctxsqueeze_needs"][0] in compress_text(context, mode, keep)
+                        self.assertTrue(0 < kept < per, (per, mode, keep, cat, kept))
+
+    def test_first_run_call_count(self):
+        from first_run import DEFAULT_KEEPS, call_count
+
+        self.assertEqual(call_count(DEFAULT_KEEPS), 180)
+        self.assertEqual(call_count(DEFAULT_KEEPS, scattered=True), 270)
+        self.assertEqual(call_count(DEFAULT_KEEPS, scattered=True, per_category=12), 360)
+        self.assertEqual(call_count((0.5, 0.5)), 72)  # a repeated fraction is one run
+
     def test_single_paragraph_prompt_compresses_and_keeps_question(self):
         from inspect_ai import Task
         from inspect_ai.dataset import Sample

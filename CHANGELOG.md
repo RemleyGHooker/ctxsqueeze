@@ -2,6 +2,11 @@
 
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
+## 0.11.0 (2026-12-10)
+- `examples/scattered.py` takes `per_category` (default 6, at most 60). The default dataset is unchanged byte for byte, which a test pins with a hash. Larger sizes draw from a longer list of places and codes; a test checks that no code is contained in another, that each needed line appears once, and that with 12, 30 and 60 per category every category keeps the line in some samples and loses it in others under `head`, `tail` and `ends` when a quarter, a half or three quarters is kept.
+- `examples/first_run.py --scattered-per-category N` runs it at that size and prints the true call count (3 x N per run for that example).
+- Seen in an offline run at 12 per category with a scripted stand-in, `head` mode: 9 or 10 samples per category kept the line with three quarters kept, 6 or 7 at a half, 3 or 4 at a quarter, 1 or 2 at a tenth. Nothing here has run on a real model.
+
 ## 0.10.1 (2026-12-10)
 - Correction to 0.10.0. The README said no cell of the scattered example is decided by compression. That was tested only for keep fractions from a quarter to three quarters. The first-run script also sweeps down to a tenth, and running it end to end showed that with `--mode tail` or `--mode ends` some categories lose the needed line in every sample at that level. The README and the script's notes now say where the claim holds.
 - Two new tests run `first_run.py --scattered` end to end with a scripted stand-in: one pins the default run (three report folders, the kept-or-cut section, no cell decided by compression), the other pins the `tail` case that the report must flag.
