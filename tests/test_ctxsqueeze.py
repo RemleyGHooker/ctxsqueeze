@@ -249,6 +249,47 @@ class EndToEndTests(unittest.TestCase):
             with self.assertRaises(SystemExit):  # refuses to mix a second run into the same logs
                 run("mockllm/model", out, "head", (0.5,), display="none")
 
+    def test_first_run_scattered_end_to_end(self):
+        """The whole first-run path with --scattered, default fractions, scripted stand-in."""
+        from first_run import DEFAULT_KEEPS, run
+
+        def respond(input, tools, tool_choice, config):
+            text = "\n".join(m.text for m in input)
+            asked = re.search(r"access code for the ([\w ]+)\?", text)
+            if asked:  # scattered: answer from the line for the place that was asked about
+                found = [c for p, c in re.findall(r"access code for the ([\w ]+) is ([\w-]+)\.", text) if p == asked.group(1)]
+            else:      # needle, two_hop
+                found = re.findall(r"access code is ([\w-]+)\.", text)
+            return ModelOutput.from_content("mockllm/model", found[0] if found else "I cannot find it.")
+
+        self.assertEqual(DEFAULT_KEEPS, (0.75, 0.5, 0.25, 0.1))
+        with tempfile.TemporaryDirectory() as d:
+            # the default: head
+            out = Path(d) / "head"
+            model = get_model("mockllm/model", custom_outputs=respond)
+            written = run(model, out, "head", DEFAULT_KEEPS, display="none", scattered=True)
+            names = {str(p.relative_to(out)) for p in written}
+            for ex in ("needle", "two_hop", "scattered"):
+                self.assertTrue({f"{ex}/report.md", f"{ex}/report.csv"} <= names, ex)
+            self.assertEqual(len((out / "scattered" / "report.csv").read_text().splitlines()), 1 + 3 * 5)
+            report = (out / "scattered" / "report.md").read_text()
+            self.assertIn("## Was the needed text still in the prompt?", report)
+            self.assertNotIn("Decided by compression", report)
+            self.assertIn("Decided by compression", (out / "needle" / "report.md").read_text())  # the fixed-position example is
+            cells = [c for c in build_report_data(out / "scattered" / "logs", group_by="category")["cells"] if c["condition"] != "none"]
+            self.assertEqual(len(cells), 12)
+            self.assertTrue(all(c["kept_n"] >= 1 and c["kept_k"] == c["kept_n"] and c["cut_k"] == 0 for c in cells))
+            self.assertTrue(all(c["kept_n"] == 1 for c in cells if c["condition"] == "head@0.1"))  # one sample: not a rate
+
+            # the limit: at a tenth, tail removes the line from a whole category, and the report must say so
+            out = Path(d) / "tail"
+            model = get_model("mockllm/model", custom_outputs=respond)
+            run(model, out, "tail", DEFAULT_KEEPS, display="none", scattered=True)
+            report = (out / "scattered" / "report.md").read_text()
+            self.assertIn("- distractors_0 under `tail@0.1`", report)
+            self.assertNotIn("under `tail@0.25`", report)
+            self.assertNotIn("under `tail@0.5`", report)
+
     def test_single_paragraph_prompt_compresses_and_keeps_question(self):
         from inspect_ai import Task
         from inspect_ai.dataset import Sample

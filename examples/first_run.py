@@ -19,6 +19,11 @@ because where the fact sits is the category, so compression decides each cell.
 Add --scattered to run a third example where the needed line moves from sample
 to sample: another 5 x 18 = 90 calls with the default fractions, and the
 "correct when kept" column of its report is a number about the model.
+That holds when a quarter or more of the context is kept. At the smallest default
+fraction (0.1) only one sample in six still has its line under `head`, and under
+`tail` or `ends` some categories lose it in every sample; the report lists those
+cells under "Decided by compression". Read "correct when kept" from the rows
+where several samples kept the line.
 
 The model name is any Inspect model string (`provider/model-id`). The provider's
 Python package must be installed, for example `pip install anthropic`.
@@ -42,6 +47,7 @@ from two_hop import two_hop_base  # noqa: E402
 EXAMPLES = {"needle": needle_base, "two_hop": two_hop_base}
 OPTIONAL = {"scattered": scattered_base}
 CALLS_PER_EXAMPLE_RUN = 18
+DEFAULT_KEEPS = (0.75, 0.5, 0.25, 0.1)
 
 
 def run(model: str, out: Path, mode: str, keeps: tuple[float, ...], display: str = "full",
@@ -76,7 +82,7 @@ def main() -> int:
     ap.add_argument("--model", required=True, help="Inspect model string, e.g. anthropic/<model-id>.")
     ap.add_argument("--out", type=Path, default=Path("first_run"), help="Output folder (default: first_run).")
     ap.add_argument("--mode", default="head", choices=("head", "tail", "middle", "ends"))
-    ap.add_argument("--keeps", type=float, nargs="+", default=[0.75, 0.5, 0.25, 0.1])
+    ap.add_argument("--keeps", type=float, nargs="+", default=list(DEFAULT_KEEPS))
     ap.add_argument("--display", default="full", help="Inspect display mode (full, plain, none).")
     ap.add_argument("--scattered", action="store_true",
                     help=f"Also run the scattered example, the one whose result is about the model: "

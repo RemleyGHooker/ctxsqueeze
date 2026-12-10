@@ -4,9 +4,11 @@ In `needle.py` and `two_hop.py` the needed fact sits at a fixed place, and that
 place is the category, so `head`, `tail` and `ends` decide every cell before the
 model is asked anything. Here the needed line lands somewhere different in every
 sample, and the category is how many look-alike lines sit in the context with it
-(none, one or three). Under compression some samples in every category keep the
-needed line and some lose it, so the report's "correct when kept" column is a
-number about the model: how often it picks the right line when the line is there.
+(none, one or three). When a quarter to three quarters of the context is kept,
+some samples in every category keep the needed line and some lose it, so the
+report's "correct when kept" column is a number about the model: how often it
+picks the right line when the line is there. Keep much less than a quarter and a
+whole category can lose its line; the report says so when that happens.
 
 Positions come from a seeded generator. The seed is a task parameter, it is used,
 and it is recorded in every sample's metadata with the position it produced. One

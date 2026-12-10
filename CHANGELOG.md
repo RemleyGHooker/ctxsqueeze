@@ -2,6 +2,10 @@
 
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
+## 0.10.1 (2026-12-10)
+- Correction to 0.10.0. The README said no cell of the scattered example is decided by compression. That was tested only for keep fractions from a quarter to three quarters. The first-run script also sweeps down to a tenth, and running it end to end showed that with `--mode tail` or `--mode ends` some categories lose the needed line in every sample at that level. The README and the script's notes now say where the claim holds.
+- Two new tests run `first_run.py --scattered` end to end with a scripted stand-in: one pins the default run (three report folders, the kept-or-cut section, no cell decided by compression), the other pins the `tail` case that the report must flag.
+
 ## 0.10.0 (2026-12-10)
 - New example, `examples/scattered.py`: the needed line is placed at a seeded random position in each sample and the category is the number of look-alike lines, so position and category are separate. A test checks that under `head`, `tail` and `ends` every category has samples that keep the line and samples that lose it, when a quarter, a half or three quarters of the context is kept.
 - `examples/first_run.py --scattered` runs it as a third example (off by default; 90 more model calls with the default fractions).
