@@ -388,7 +388,23 @@ class EndToEndTests(unittest.TestCase):
             data = build_report_data(d, group_by="category")
             cell = next(c for c in data["cells"] if c["group"] == "fact_at_end" and c["condition"] == "head@0.25")
             self.assertEqual((cell["cut_n"], cell["cut_k"]), (6, 1))
-            self.assertIn("| fact_at_end | head@0.25 | 0/6 | - | 6/6 | 1/6 |", build_report(d, group_by="category"))
+            report = build_report(d, group_by="category")
+            self.assertIn("| fact_at_end | head@0.25 | 0/6 | - | 6/6 | 1/6 |", report)
+            # "correct when kept" carries its interval; a cell with nothing kept has none
+            self.assertIn("| fact_at_start | head@0.25 | 6/6 | 1/6 [0.03, 0.56] | 0/6 | - |", report)
+            self.assertIn("In 1 of 1 rows with any text kept, fewer than 30 samples kept it.", report)
+            self.assertNotIn("fewer than 2 samples kept it", build_report(d, group_by="category", min_n=2))
+            self.assertIsNone(cell["kept_ci_low"])
+            start = next(c for c in data["cells"] if c["group"] == "fact_at_start" and c["condition"] == "head@0.25")
+            self.assertEqual((start["kept_ci_low"], start["kept_ci_high"]), wilson_interval(1, 6))
+            import csv, io
+            from ctxsqueeze import build_report_csv
+            rows = list(csv.DictReader(io.StringIO(build_report_csv(d, group_by="category"))))
+            by = {(r["group"], r["condition"]): r for r in rows}
+            self.assertEqual(by[("fact_at_end", "head@0.25")]["kept_ci_low"], "")
+            self.assertEqual((by[("fact_at_start", "head@0.25")]["kept_ci_low"], by[("fact_at_start", "head@0.25")]["kept_ci_high"]),
+                             ("0.0301", "0.5635"))
+            self.assertEqual(list(rows[0])[-2:], ["kept_ci_low", "kept_ci_high"])  # appended, so older readers keep working
 
     def test_two_hop_marks_both_facts_as_needed(self):
         from two_hop import two_hop_base

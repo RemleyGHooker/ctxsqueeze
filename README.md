@@ -106,9 +106,9 @@ A wrong answer under compression can mean two things: the compression removed th
 | category | condition | text kept | correct when kept | text cut | correct when cut |
 |---|---|---|---|---|---|
 | fact_at_end | head@0.25 | 0/6 | - | 6/6 | 0/6 |
-| fact_at_start | head@0.25 | 6/6 | 6/6 | 0/6 | - |
+| fact_at_start | head@0.25 | 6/6 | 6/6 [0.61, 1.00] | 0/6 | - |
 
-A cell where the text was cut from every sample is listed as "decided by compression, not by the model". The needed text is the sample's target by default. When an answer depends on more than the target string, name it in the sample's metadata, as `examples/two_hop.py` does:
+"Correct when kept" carries its 95% Wilson interval, because it is the column that describes the model: 6/6 is an interval from 0.61 to 1.00, not a certainty. The JSON and CSV carry it as `kept_ci_low` and `kept_ci_high`. A cell where the text was cut from every sample is listed as "decided by compression, not by the model". The needed text is the sample's target by default. When an answer depends on more than the target string, name it in the sample's metadata, as `examples/two_hop.py` does:
 
 ```python
 Sample(input=..., target=code, metadata={"ctxsqueeze_needs": [fact_a, fact_b]})

@@ -2,6 +2,11 @@
 
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
+## 0.12.0 (2026-12-10)
+- The report's "correct when kept" column now carries its 95% Wilson interval, like every other rate in the report. It was a bare count, and it is the column the README says to read as a number about the model.
+- JSON and CSV gain `kept_ci_low` and `kept_ci_high` (empty when no sample kept its text). They are appended as the last two CSV columns, so a reader written for the older columns keeps working.
+- Under the table, one line counts the rows where fewer samples than the small-sample threshold kept the text.
+
 ## 0.11.0 (2026-12-10)
 - `examples/scattered.py` takes `per_category` (default 6, at most 60). The default dataset is unchanged byte for byte, which a test pins with a hash. Larger sizes draw from a longer list of places and codes; a test checks that no code is contained in another, that each needed line appears once, and that with 12, 30 and 60 per category every category keeps the line in some samples and loses it in others under `head`, `tail` and `ends` when a quarter, a half or three quarters is kept.
 - `examples/first_run.py --scattered-per-category N` runs it at that size and prints the true call count (3 x N per run for that example).

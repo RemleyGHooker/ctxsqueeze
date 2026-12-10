@@ -103,6 +103,8 @@ def build_report_data(
     the samples whose needed text survived compression or was removed by it,
     with kept_k and cut_k the correct answers among each; decided_by_compression
     is True when the needed text was removed from every sample in the cell.
+    kept_ci_low and kept_ci_high are the 95% Wilson interval for kept_k/kept_n
+    (None when no sample kept its text).
     """
     data = collect(log_dir, group_by, scorer)
     counts, runs = data["counts"], data["runs"]
@@ -118,6 +120,7 @@ def build_report_data(
             lo, hi = wilson_interval(k, n)
             kept_k, kept_n = data["kept"][group].get(cond, [0, 0])
             cut_k, cut_n = data["cut"][group].get(cond, [0, 0])
+            kept_lo, kept_hi = wilson_interval(kept_k, kept_n) if kept_n else (None, None)
             cells.append(
                 {
                     "group": group,
@@ -138,6 +141,8 @@ def build_report_data(
                     # every tracked sample lost the text it needed: the cell
                     # reflects what compression removed, not what the model can do
                     "decided_by_compression": bool(cond != BASELINE and cut_n > 0 and cut_n == n),
+                    "kept_ci_low": kept_lo,
+                    "kept_ci_high": kept_hi,
                 }
             )
     return {
@@ -158,7 +163,8 @@ def build_report_data(
 
 CSV_COLUMNS = ("group", "condition", "mode", "keep", "k", "n", "rate", "ci_low", "ci_high",
                "small_sample", "drop", "baseline_k", "baseline_n",
-               "kept_k", "kept_n", "cut_k", "cut_n", "decided_by_compression")
+               "kept_k", "kept_n", "cut_k", "cut_n", "decided_by_compression",
+               "kept_ci_low", "kept_ci_high")
 
 
 def build_report_csv(log_dir: str | Path, group_by: str | None = None, scorer: str | None = None, min_n: int = 30) -> str:
@@ -182,6 +188,8 @@ def build_report_csv(log_dir: str | Path, group_by: str | None = None, scorer: s
             row[key] = f"{cell[key]:.4f}"
         for key in ("baseline_k", "baseline_n"):
             row[key] = "" if cell[key] is None else cell[key]
+        for key in ("kept_ci_low", "kept_ci_high"):
+            row[key] = "" if cell[key] is None else f"{cell[key]:.4f}"
         writer.writerow(row)
     return buf.getvalue()
 
@@ -227,15 +235,22 @@ def build_report(log_dir: str | Path, group_by: str | None = None, scorer: str |
             "A wrong answer can mean two different things: compression removed the text the",
             "sample needs, or the text was still there and the model missed it. Only the",
             "second says anything about the model. Exact substring match on each sample's",
-            "needed text (its `ctxsqueeze_needs` metadata, or the target).",
+            "needed text (its `ctxsqueeze_needs` metadata, or the target). \"Correct when kept\"",
+            "carries its 95% Wilson interval.",
             "",
             "| " + (group_by or "group") + " | condition | text kept | correct when kept | text cut | correct when cut |",
             "|---|---|---|---|---|---|",
         ]
         for c in tracked:
-            when_kept = f"{c['kept_k']}/{c['kept_n']}" if c["kept_n"] else "-"
+            when_kept = (f"{c['kept_k']}/{c['kept_n']} [{c['kept_ci_low']:.2f}, {c['kept_ci_high']:.2f}]"
+                         if c["kept_n"] else "-")
             when_cut = f"{c['cut_k']}/{c['cut_n']}" if c["cut_n"] else "-"
             out.append(f"| {c['group']} | {c['condition']} | {c['kept_n']}/{c['n']} | {when_kept} | {c['cut_n']}/{c['n']} | {when_cut} |")
+        with_kept = [c for c in tracked if c["kept_n"]]
+        thin = [c for c in with_kept if c["kept_n"] < min_n]
+        if thin:
+            out += ["", f"In {len(thin)} of {len(with_kept)} rows with any text kept, fewer than {min_n} samples kept it. "
+                        "Those intervals are wide: read them before the counts."]
         decided = [c for c in tracked if c["decided_by_compression"]]
         if decided:
             out += [
