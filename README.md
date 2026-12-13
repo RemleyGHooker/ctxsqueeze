@@ -6,6 +6,27 @@ Agents summarize and truncate their own context all the time. An average score c
 
 **Status:** every table below comes from a scripted stand-in model. No version has been run against a real model yet.
 
+## How it works
+
+```mermaid
+flowchart LR
+    E["Your Inspect eval<br/>(any function that returns a Task)"] --> W["squeezed(task, mode, keep)<br/>or sweep(task, mode, keeps)"]
+    W --> P["Before the eval's own solver runs:<br/>compress the context,<br/>keep the last line (the question)"]
+    P --> M["Model answers"]
+    M --> S["The eval's own scorer"]
+    S --> L["Inspect logs, one per condition,<br/>each recording whether the needed<br/>text survived the compression"]
+    L --> R["ctxsqueeze report"]
+    R --> T["Table per category:<br/>k of n, rate, 95% Wilson interval"]
+    R --> K["Split: answers lost because the text was cut<br/>vs. answers missed with the text still there"]
+    R --> D["JSON or CSV, and a plot of the sweep"]
+```
+
+![What each compression mode keeps of a 20-line context at keep 0.5](docs/img/modes.png)
+
+The picture is drawn by `docs/img/make_figures.py`, which calls the package's own compression code, so it shows what the modes do and not a description of it.
+
+The part of the report that matters most is the split. A wrong answer under compression can mean the compression removed what the model needed, which says nothing about the model, or that the text was still there and the model missed it. Only the second is a result about the model, and ctxsqueeze reports the two separately.
+
 ## Install
 
 ```
