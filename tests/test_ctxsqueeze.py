@@ -485,5 +485,38 @@ class EndToEndTests(unittest.TestCase):
             self.assertEqual(build_report_data(d)["cells"], [])
 
 
+    def test_cli_fails_with_a_reason_when_there_is_nothing_to_report(self):
+        """0.12.1: an empty report used to exit 0 (and, for a mistyped --scorer, print an empty table saying 'no drops')."""
+        def cli(*args):
+            return subprocess.run([sys.executable, "-m", "ctxsqueeze.cli", "report", *args], capture_output=True, text=True)
+        with tempfile.TemporaryDirectory() as empty:
+            for fmt in ("markdown", "json", "csv"):
+                r = cli(empty, "--format", fmt)
+                self.assertEqual(r.returncode, 1, fmt)
+                self.assertEqual(r.stdout, "")
+                self.assertIn("No ctxsqueeze logs found", r.stderr)
+        from needle import needle_base
+        with tempfile.TemporaryDirectory() as d:
+            inspect_eval([squeezed(needle_base, "none"), squeezed(needle_base, "head", keep=0.25)],
+                         model=reading_model(), log_dir=d, display="none")
+            for fmt in ("markdown", "json", "csv"):
+                r = cli(d, "--scorer", "nope", "--format", fmt)
+                self.assertEqual(r.returncode, 1, fmt)
+                self.assertEqual(r.stdout, "")
+                self.assertIn("No sample has a score named `nope`", r.stderr)
+                self.assertIn("includes", r.stderr)  # names the scorer that is there
+            self.assertIn("No sample has a score named `nope`", build_report(d, scorer="nope"))
+            self.assertEqual(build_report_data(d)["scorers"], ["includes"])
+            ok = cli(d, "--scorer", "includes", "--group-by", "category", "--min-n", "3")
+            self.assertEqual(ok.returncode, 0)
+            self.assertIn("| fact_at_start |", ok.stdout)
+            self.assertNotIn("Small samples", ok.stdout)  # 6 per cell is not small when --min-n is 3
+            out = Path(d) / "r.md"
+            wrote = cli(d, "--group-by", "category", "-o", str(out))
+            self.assertEqual(wrote.returncode, 0)
+            self.assertIn("Wrote", wrote.stdout)
+            self.assertIn("| fact_at_start |", out.read_text())
+
+
 if __name__ == "__main__":
     unittest.main()

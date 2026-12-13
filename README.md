@@ -21,7 +21,7 @@ pip install -e . matplotlib
 python examples/first_run.py --model <provider/model> --out first_run
 ```
 
-It sweeps four compression levels plus the baseline (180 short model calls with the defaults, printed before it starts) and writes a report, a CSV and a figure for each example. The two examples are built so that compression decides most cells by construction (see "About the two examples" below), so treat the first run as a check of your setup, not as a result. The report is a table like this one, with a count and a 95% interval in every cell:
+It sweeps four compression levels plus the baseline (180 short model calls with the defaults, printed before it starts) and writes a report, a CSV and a figure for each example. The two examples are built so that compression decides most cells by construction (see "About the two examples" below), so treat the first run as a check of your setup, not as a result. `--mode` picks `head` (the default), `tail`, `middle` or `ends`; `--keeps` sets the fractions; `--display` is passed to Inspect. It refuses to write into an `--out` folder that already holds logs. The report is a table like this one, with a count and a 95% interval in every cell:
 
 | category | none | head@0.75 | head@0.5 | head@0.25 | head@0.1 |
 |---|---|---|---|---|---|
@@ -54,6 +54,16 @@ ctxsqueeze report logs/squeeze --group-by category
 ```
 
 `--group-by` is a sample metadata key in your dataset. Leave it off for one overall row.
+
+| `ctxsqueeze report` option | What it does |
+|---|---|
+| `--group-by KEY` | Sample metadata key that names the category. A sample without the key is counted under `unlabeled`. |
+| `--scorer NAME` | Which scorer to read. Default: the first scorer on each sample. |
+| `--min-n N` | Cells with fewer samples are flagged as small (default 30). |
+| `--format markdown\|json\|csv` | Default `markdown`. |
+| `-o FILE` | Write to a file instead of printing. |
+
+It exits with status 1, and says why, when there is nothing to report: no ctxsqueeze logs in the directory, or no sample with a score under the name given to `--scorer` (the message lists the scorer names that are there).
 
 To see where a task starts to fail instead of testing one fraction, sweep several. `sweep` returns the baseline plus one task per fraction, and the report orders the columns from most kept to least:
 
@@ -118,7 +128,7 @@ The check is an exact substring match. Under `llm_summary` a fact the summarizer
 
 **About the two examples.** In both, where the facts sit is the category, so under `head`, `tail` and `ends` every cell is decided by compression by design. Running them on a real model checks that the tool and your setup work. It cannot show how a model degrades, and the drops it prints are properties of the layout. For that question use an eval where the needed text is not at a fixed position, and read the "correct when kept" column.
 
-`examples/scattered.py` is that eval. The needed line lands in a different place in every sample, drawn from a seeded generator (the seed is a task parameter, it is used, and it is stored in each sample's metadata with the position it produced). The category is the number of look-alike lines in the context: none, one or three. Under `head`, `tail` and `ends`, when a quarter, a half or three quarters of the context is kept, every category keeps the line in some samples and loses it in others, which a test enforces. In those rows no cell is decided by compression and "correct when kept" measures whether the model picks the right line when it is there. Keep less than a quarter and that stops being true: with the default seed, keeping a tenth leaves one sample in six with its line under `head`, and under `tail` and `ends` some categories lose it in every sample. The report lists those cells under "Decided by compression". By default it has 18 samples, six per category, like the other two. That is few: in the default first run, "correct when kept" rests on three to five samples per category when a half or three quarters is kept. Ask for more with `--scattered-per-category N` (up to 60), which costs 3 x N calls per run. With 12 per category, `head` mode and a scripted stand-in, six to ten samples per category kept the line at a half and three quarters, three or four at a quarter, and one or two at a tenth. Run it with the first-run script by adding `--scattered` (90 more model calls with the default fractions; 180 more at 12 per category), or on its own (`-T per_category=12` sets the size):
+`examples/scattered.py` is that eval. The needed line lands in a different place in every sample, drawn from a seeded generator (the seed is a task parameter, it is used, and it is stored in each sample's metadata with the position it produced). The category is the number of look-alike lines in the context: none, one or three. Under `head`, `tail` and `ends`, when a quarter, a half or three quarters of the context is kept, every category keeps the line in some samples and loses it in others. A test enforces that for the default seed. In those rows no cell is decided by compression and "correct when kept" measures whether the model picks the right line when it is there. Keep less than a quarter and that stops being true: with the default seed, keeping a tenth leaves one sample in six with its line under `head`, and under `tail` and `ends` some categories lose it in every sample. The report lists those cells under "Decided by compression". By default it has 18 samples, six per category, like the other two. That is few: in the default first run, "correct when kept" rests on three to five samples per category when a half or three quarters is kept. Ask for more with `--scattered-per-category N` (up to 60), which costs 3 x N calls per run. With 12 per category, `head` mode and a scripted stand-in, six to ten samples per category kept the line at a half and three quarters, three or four at a quarter, and one or two at a tenth. Run it with the first-run script by adding `--scattered` (90 more model calls with the default fractions; 180 more at 12 per category), or on its own (`-T per_category=12` sets the size):
 
 ```
 inspect eval-set examples/scattered.py --model <provider/model> --log-dir logs/scattered
@@ -129,7 +139,7 @@ It is still a synthetic lookup task with 6 samples per category, so it can show 
 
 For a plotting script or a notebook, get the same numbers as data: `ctxsqueeze report logs/squeeze --group-by category --format json`, or `ctxsqueeze.build_report_data(...)` in Python. Each cell carries k, n, rate, the interval, and flags for a small sample and for a drop below baseline. `--format csv` gives one row per cell with the condition split into `mode` and `keep`, so a sweep plots directly in a spreadsheet or pandas: keep on the x axis, rate on the y axis, one line per group.
 
-`examples/plot_sweep.py` turns that CSV into a figure: `python examples/plot_sweep.py sweep.csv -o sweep.png`. One line per group with a band for the 95% interval, and hollow points wherever the sample is small. It needs matplotlib; nothing else in the package does.
+`examples/plot_sweep.py` turns that CSV into a figure: `python examples/plot_sweep.py sweep.csv -o sweep.png`. A CSV that holds more than one mode needs `--mode head` (or whichever) to choose; `--title` sets the heading. One line per group with a band for the 95% interval, and hollow points wherever the sample is small. It needs matplotlib; nothing else in the package does.
 
 The report also lists drops whose interval falls entirely below the baseline interval, flags cells with fewer than 30 samples, and records the model, date, and log file for every run.
 
@@ -146,5 +156,7 @@ The report also lists drops whose interval falls entirely below the baseline int
 pip install -e .
 python -m unittest discover -s tests -v
 ```
+
+The tests run Inspect's mock model, which fetches a tokenizer file from the network the first time.
 
 MIT license.

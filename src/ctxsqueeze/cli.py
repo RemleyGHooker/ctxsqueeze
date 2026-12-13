@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
-from .report import build_report, build_report_csv, build_report_data
+from .report import NO_LOGS, build_report, build_report_csv, build_report_data, no_scores_message
 
 
 def main() -> int:
@@ -18,12 +19,16 @@ def main() -> int:
     rp.add_argument("--format", choices=("markdown", "json", "csv"), default="markdown", help="Output format (default markdown).")
     rp.add_argument("-o", "--out", type=Path, help="Write the report to this file instead of stdout.")
     args = ap.parse_args()
+    data = build_report_data(args.log_dir, args.group_by, args.scorer, args.min_n)
+    if not data["cells"]:  # nothing to report: say why and fail, in every format
+        print(NO_LOGS if not data["runs"] else no_scores_message(data, args.scorer), file=sys.stderr)
+        return 1
     if args.format == "json":
-        report = json.dumps(build_report_data(args.log_dir, args.group_by, args.scorer, args.min_n), indent=2) + "\n"
+        report = json.dumps(data, indent=2) + "\n"
     elif args.format == "csv":
-        report = build_report_csv(args.log_dir, args.group_by, args.scorer, args.min_n)
+        report = build_report_csv(args.log_dir, args.group_by, args.scorer, args.min_n, data=data)
     else:
-        report = build_report(args.log_dir, args.group_by, args.scorer, args.min_n)
+        report = build_report(args.log_dir, args.group_by, args.scorer, args.min_n, data=data)
     if args.out:
         args.out.write_text(report, encoding="utf-8")
         print(f"Wrote {args.out}")

@@ -2,6 +2,12 @@
 
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
+## 0.12.1 (2026-12-12)
+- Every command, flag and code snippet in the README was run from a clean copy against a scripted stand-in: the first-run script three ways (180, 270 and 360 calls, as stated), the two `inspect eval-set` commands, `ctxsqueeze report` in all three formats, the "use on your own eval" and `sweep` snippets, and the plot script. Tables, column names and the kept-line counts quoted for the scattered example all matched. Two things were wrong in the tool and are fixed.
+- Fix: `ctxsqueeze report` on a directory with no ctxsqueeze logs exited 0. In CSV it printed a bare header and in JSON an empty report. It now prints the reason to stderr and exits 1 in every format.
+- Fix: `--scorer` with a name no sample has printed an empty table under "Drops outside the noise: None", which reads like a result. It now exits 1 and lists the scorer names found in the logs. The JSON report gains a `scorers` key with those names.
+- README: a table of the report's options (`--scorer`, `--min-n` and `-o` were undocumented), the first-run script's `--mode`, `--keeps` and `--display`, the plot script's `--mode` and `--title`, and the exit status. The sentence about the test on the scattered example now says it covers the default seed.
+
 ## 0.12.0 (2026-12-10)
 - The report's "correct when kept" column now carries its 95% Wilson interval, like every other rate in the report. It was a bare count, and it is the column the README says to read as a number about the model.
 - JSON and CSV gain `kept_ci_low` and `kept_ci_high` (empty when no sample kept its text). They are appended as the last two CSV columns, so a reader written for the older columns keeps working.

@@ -42,6 +42,7 @@ def collect(log_dir: str | Path, group_by: str | None = None, scorer: str | None
     cut: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(lambda: [0, 0]))
     runs: list[dict[str, Any]] = []
     skipped = 0
+    scorers: set[str] = set()
     for info in list_eval_logs(str(log_dir)):
         log = read_eval_log(info)
         meta = (log.eval.metadata or {}).get(METADATA_KEY)
@@ -62,6 +63,7 @@ def collect(log_dir: str | Path, group_by: str | None = None, scorer: str | None
             if not sample.scores:
                 skipped += 1
                 continue
+            scorers.update(sample.scores)
             name = scorer or next(iter(sample.scores))
             if name not in sample.scores:
                 skipped += 1
@@ -79,7 +81,7 @@ def collect(log_dir: str | Path, group_by: str | None = None, scorer: str | None
                 side = (kept if survived else cut)[group][condition]
                 side[0] += int(ok)
                 side[1] += 1
-    return {"counts": counts, "runs": runs, "skipped": skipped, "kept": kept, "cut": cut}
+    return {"counts": counts, "runs": runs, "skipped": skipped, "kept": kept, "cut": cut, "scorers": sorted(scorers)}
 
 
 def _condition_order(condition: str) -> tuple:
@@ -91,13 +93,24 @@ def _condition_order(condition: str) -> tuple:
         return (condition != BASELINE, mode, 0.0)
 
 
+NO_LOGS = "No ctxsqueeze logs found. Run tasks built with ctxsqueeze.squeezed() first."
+
+
+def no_scores_message(data: dict[str, Any], scorer: str | None) -> str:
+    """Why a log directory with runs in it produced no cells."""
+    found = ", ".join(data["scorers"]) or "none"
+    if scorer and scorer not in data["scorers"]:
+        return f"No sample has a score named `{scorer}`. Scorers in these logs: {found}."
+    return f"No sample in these logs has a pass/fail score, so there is nothing to report. Scorers in these logs: {found}."
+
+
 def build_report_data(
     log_dir: str | Path, group_by: str | None = None, scorer: str | None = None, min_n: int = 30
 ) -> dict[str, Any]:
     """The report as plain data, ready for json.dumps or a plotting script.
 
     Keys: group_by, min_n, baseline, has_baseline, conditions, cells, drops,
-    runs, skipped. Each cell is one (group, condition) pair with k, n, rate,
+    runs, skipped, scorers (every scorer name found on a sample). Each cell is one (group, condition) pair with k, n, rate,
     ci_low, ci_high, small_sample and drop (True when the cell's interval lies
     entirely below the baseline interval for that group). kept_n and cut_n count
     the samples whose needed text survived compression or was removed by it,
@@ -158,6 +171,7 @@ def build_report_data(
             key=lambda r: (r["condition"] != BASELINE, r["condition"]),
         ),
         "skipped": data["skipped"],
+        "scorers": data["scorers"],
     }
 
 
@@ -167,7 +181,8 @@ CSV_COLUMNS = ("group", "condition", "mode", "keep", "k", "n", "rate", "ci_low",
                "kept_ci_low", "kept_ci_high")
 
 
-def build_report_csv(log_dir: str | Path, group_by: str | None = None, scorer: str | None = None, min_n: int = 30) -> str:
+def build_report_csv(log_dir: str | Path, group_by: str | None = None, scorer: str | None = None, min_n: int = 30,
+                     data: dict[str, Any] | None = None) -> str:
     """The report cells as CSV, one row per (group, condition).
 
     `condition` is split into `mode` and `keep` so a sweep plots directly:
@@ -177,7 +192,7 @@ def build_report_csv(log_dir: str | Path, group_by: str | None = None, scorer: s
     import csv
     import io
 
-    data = build_report_data(log_dir, group_by, scorer, min_n)
+    data = data or build_report_data(log_dir, group_by, scorer, min_n)
     buf = io.StringIO()
     writer = csv.DictWriter(buf, fieldnames=CSV_COLUMNS, lineterminator="\n")
     writer.writeheader()
@@ -194,11 +209,14 @@ def build_report_csv(log_dir: str | Path, group_by: str | None = None, scorer: s
     return buf.getvalue()
 
 
-def build_report(log_dir: str | Path, group_by: str | None = None, scorer: str | None = None, min_n: int = 30) -> str:
+def build_report(log_dir: str | Path, group_by: str | None = None, scorer: str | None = None, min_n: int = 30,
+                 data: dict[str, Any] | None = None) -> str:
     """Markdown report: counts, rates, Wilson intervals, and flagged drops."""
-    data = build_report_data(log_dir, group_by, scorer, min_n)
+    data = data or build_report_data(log_dir, group_by, scorer, min_n)
     if not data["runs"]:
-        return "No ctxsqueeze logs found. Run tasks built with ctxsqueeze.squeezed() first.\n"
+        return NO_LOGS + "\n"
+    if not data["cells"]:
+        return no_scores_message(data, scorer) + "\n"
 
     conditions = data["conditions"]
     by_cell = {(c["group"], c["condition"]): c for c in data["cells"]}
