@@ -4,10 +4,10 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ctxsqueeze"
-version = "0.12.1"
+version = "0.12.2"
 description = "Rerun any Inspect eval under compressed context and see which categories break."
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [{ name = "Remley Hooker" }]
 dependencies = ["inspect-ai>=0.3.100"]

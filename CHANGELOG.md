@@ -2,6 +2,10 @@
 
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
+## 0.12.2 (2026-12-13)
+- Requires Python 3.11 or newer. On the repository's first test run on GitHub, Python 3.10 failed at import inside Inspect (`No module named 'acp.helpers'`: the newest Inspect release that pip picks for 3.10 does not work with the version of its own dependency that pip installs beside it). 3.11, 3.12 and 3.13 pass. Nothing in ctxsqueeze changed; the tests on GitHub now run on those three.
+- README: a diagram of the pipeline and a picture of what each mode keeps, drawn by `docs/img/make_figures.py` from the package's own code.
+
 ## 0.12.1 (2026-12-12)
 - Every command, flag and code snippet in the README was run from a clean copy against a scripted stand-in: the first-run script three ways (180, 270 and 360 calls, as stated), the two `inspect eval-set` commands, `ctxsqueeze report` in all three formats, the "use on your own eval" and `sweep` snippets, and the plot script. Tables, column names and the kept-line counts quoted for the scattered example all matched. Two things were wrong in the tool and are fixed.
 - Fix: `ctxsqueeze report` on a directory with no ctxsqueeze logs exited 0. In CSV it printed a bare header and in JSON an empty report. It now prints the reason to stderr and exits 1 in every format.
