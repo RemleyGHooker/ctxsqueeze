@@ -33,6 +33,8 @@ The part of the report that matters most is the split. A wrong answer under comp
 pip install git+https://github.com/RemleyGHooker/ctxsqueeze
 ```
 
+Needs Python 3.11 or newer (see 0.12.2 below). Install from GitHub; the package is not on PyPI.
+
 ## Try it
 
 From a clone of this repository, one command runs both example evals against a real model:
@@ -163,6 +165,27 @@ For a plotting script or a notebook, get the same numbers as data: `ctxsqueeze r
 `examples/plot_sweep.py` turns that CSV into a figure: `python examples/plot_sweep.py sweep.csv -o sweep.png`. A CSV that holds more than one mode needs `--mode head` (or whichever) to choose; `--title` sets the heading. One line per group with a band for the 95% interval, and hollow points wherever the sample is small. It needs matplotlib; nothing else in the package does.
 
 The report also lists drops whose interval falls entirely below the baseline interval, flags cells with fewer than 30 samples, and records the model, date, and log file for every run.
+
+## Fixed recently
+
+Copied from [CHANGELOG.md](CHANGELOG.md), newest first. Every one of these was found by running the tool, not by reading it.
+
+```mermaid
+flowchart LR
+    A["0.11.0<br/>scattered example<br/>can be made larger"] --> B["0.12.0<br/>'correct when kept'<br/>gets its interval"]
+    B --> C["0.12.1<br/>README run end to end:<br/>two silent exits fixed"]
+    C --> D["0.12.2<br/>Python 3.11+ after<br/>3.10 failed on GitHub"]
+    D --> E["Dec 14<br/>README followed again<br/>from a fresh clone"]
+```
+
+| Version | What was wrong | What changed |
+|---|---|---|
+| 0.12.2 | On the first test run on GitHub, Python 3.10 failed at import inside Inspect (`No module named 'acp.helpers'`). | Requires Python 3.11 or newer; the tests on GitHub run on 3.11, 3.12 and 3.13. Nothing in ctxsqueeze changed. |
+| 0.12.1 | `ctxsqueeze report` on a directory with no ctxsqueeze logs exited 0, printing a bare CSV header or an empty JSON report. | It prints the reason to stderr and exits 1 in every format. |
+| 0.12.1 | `--scorer` with a name no sample has printed an empty table under "Drops outside the noise: None", which reads like a result. | It exits 1 and lists the scorer names found in the logs; JSON gains a `scorers` key. |
+| 0.12.1 | `--scorer`, `--min-n` and `-o` were undocumented. | The README has a table of the report's options and the first-run script's flags. |
+| 0.12.0 | "Correct when kept", the column that describes the model, was a bare count. | It carries its 95% Wilson interval; JSON and CSV gain `kept_ci_low` and `kept_ci_high`. |
+| 0.11.0 | The scattered example had six samples per category and no way to ask for more. | `per_category` (up to 60) and `first_run.py --scattered-per-category N`; the default dataset is unchanged byte for byte. |
 
 ## Limits
 

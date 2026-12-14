@@ -2,6 +2,10 @@
 
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
+## Docs, 2026-12-14
+- The README was followed again from a fresh clone against a scripted stand-in: `pip install git+https://...` (installs 0.12.2), `pip install -e . matplotlib`, the first-run script (it prints 180 model calls and writes a report, CSV and figure for both examples), and `ctxsqueeze report` in markdown, JSON and CSV. All matched. The Install section now says Python 3.11 or newer is needed and that the package is not on PyPI.
+- README: a "Fixed recently" section with a diagram and a table copied from this changelog (0.11.0 to 0.12.2).
+
 ## 0.12.2 (2026-12-13)
 - Requires Python 3.11 or newer. On the repository's first test run on GitHub, Python 3.10 failed at import inside Inspect (`No module named 'acp.helpers'`: the newest Inspect release that pip picks for 3.10 does not work with the version of its own dependency that pip installs beside it). 3.11, 3.12 and 3.13 pass. Nothing in ctxsqueeze changed; the tests on GitHub now run on those three.
 - README: a diagram of the pipeline and a picture of what each mode keeps, drawn by `docs/img/make_figures.py` from the package's own code.
