@@ -2,6 +2,10 @@
 
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
+## 0.12.3 (2026-12-17)
+- `ctxsqueeze --version` prints the version and exits 0, so a user can tell which copy is installed (the package is installed from GitHub, not PyPI). One new test.
+- `ctxsqueeze report --help` now states the `--min-n` default (30), which the README already gave but the help text left out.
+
 ## Docs, 2026-12-14
 - The README was followed again from a fresh clone against a scripted stand-in: `pip install git+https://...` (installs 0.12.2), `pip install -e . matplotlib`, the first-run script (it prints 180 model calls and writes a report, CSV and figure for both examples), and `ctxsqueeze report` in markdown, JSON and CSV. All matched. The Install section now says Python 3.11 or newer is needed and that the package is not on PyPI.
 - README: a "Fixed recently" section with a diagram and a table copied from this changelog (0.11.0 to 0.12.2).

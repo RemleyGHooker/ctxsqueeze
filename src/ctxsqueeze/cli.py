@@ -5,17 +5,19 @@ import json
 import sys
 from pathlib import Path
 
+from . import __version__
 from .report import NO_LOGS, build_report, build_report_csv, build_report_data, no_scores_message
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(prog="ctxsqueeze", description="Report on Inspect logs produced with ctxsqueeze.")
+    ap.add_argument("--version", action="version", version=f"ctxsqueeze {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
     rp = sub.add_parser("report", help="Build a report from a log directory.")
     rp.add_argument("log_dir", type=Path)
     rp.add_argument("--group-by", help="Sample metadata key to group by (for example: category).")
     rp.add_argument("--scorer", help="Scorer name to read. Defaults to the first scorer on each sample.")
-    rp.add_argument("--min-n", type=int, default=30, help="Flag cells with fewer samples than this.")
+    rp.add_argument("--min-n", type=int, default=30, help="Flag cells with fewer samples than this (default 30).")
     rp.add_argument("--format", choices=("markdown", "json", "csv"), default="markdown", help="Output format (default markdown).")
     rp.add_argument("-o", "--out", type=Path, help="Write the report to this file instead of stdout.")
     args = ap.parse_args()

@@ -86,6 +86,8 @@ ctxsqueeze report logs/squeeze --group-by category
 | `--format markdown\|json\|csv` | Default `markdown`. |
 | `-o FILE` | Write to a file instead of printing. |
 
+`ctxsqueeze --version` prints the installed version.
+
 It exits with status 1, and says why, when there is nothing to report: no ctxsqueeze logs in the directory, or no sample with a score under the name given to `--scorer` (the message lists the scorer names that are there).
 
 To see where a task starts to fail instead of testing one fraction, sweep several. `sweep` returns the baseline plus one task per fraction, and the report orders the columns from most kept to least:
@@ -176,10 +178,12 @@ flowchart LR
     B --> C["0.12.1<br/>README run end to end:<br/>two silent exits fixed"]
     C --> D["0.12.2<br/>Python 3.11+ after<br/>3.10 failed on GitHub"]
     D --> E["Dec 14<br/>README followed again<br/>from a fresh clone"]
+    E --> F["0.12.3<br/>--version; --min-n<br/>default in --help"]
 ```
 
 | Version | What was wrong | What changed |
 |---|---|---|
+| 0.12.3 | No way to ask which version was installed, and `report --help` did not state the `--min-n` default | `ctxsqueeze --version`; the help text gives the default of 30 |
 | 0.12.2 | On the first test run on GitHub, Python 3.10 failed at import inside Inspect (`No module named 'acp.helpers'`). | Requires Python 3.11 or newer; the tests on GitHub run on 3.11, 3.12 and 3.13. Nothing in ctxsqueeze changed. |
 | 0.12.1 | `ctxsqueeze report` on a directory with no ctxsqueeze logs exited 0, printing a bare CSV header or an empty JSON report. | It prints the reason to stderr and exits 1 in every format. |
 | 0.12.1 | `--scorer` with a name no sample has printed an empty table under "Drops outside the noise: None", which reads like a result. | It exits 1 and lists the scorer names found in the logs; JSON gains a `scorers` key. |

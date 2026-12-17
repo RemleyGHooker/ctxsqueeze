@@ -518,5 +518,13 @@ class EndToEndTests(unittest.TestCase):
             self.assertIn("| fact_at_start |", out.read_text())
 
 
+class VersionFlagTest(unittest.TestCase):
+    def test_version_flag(self):
+        from ctxsqueeze import __version__
+        r = subprocess.run([sys.executable, "-m", "ctxsqueeze.cli", "--version"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.strip(), f"ctxsqueeze {__version__}")
+
+
 if __name__ == "__main__":
     unittest.main()
