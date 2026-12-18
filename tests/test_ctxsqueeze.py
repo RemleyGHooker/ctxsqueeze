@@ -528,3 +528,25 @@ class VersionFlagTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReadmeOptionsTest(unittest.TestCase):
+    """Docs, Dec 18: every option the three commands print in --help is in the README."""
+
+    REPO = Path(__file__).resolve().parent.parent
+
+    def _help(self, *cmd):
+        import os, re, subprocess, sys
+        env = {**os.environ, "PYTHONPATH": str(self.REPO / "src")}
+        r = subprocess.run([sys.executable, *cmd, "--help"], capture_output=True, text=True, env=env, cwd=self.REPO)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return set(re.findall(r"(?<![\w-])(--[a-z][a-z-]+|-[a-z])\b", r.stdout)) - {"--help", "-h"}
+
+    def test_every_help_option_is_in_the_readme(self):
+        import re
+        readme = (self.REPO / "README.md").read_text(encoding="utf-8")
+        in_code = set(re.findall(r"`(-{1,2}[a-z][a-z-]*)", readme))
+        for cmd in (["-m", "ctxsqueeze.cli", "report"], ["examples/first_run.py"], ["examples/plot_sweep.py"]):
+            opts = self._help(*cmd)
+            self.assertTrue(opts, cmd)
+            self.assertEqual(opts - in_code, set(), cmd)

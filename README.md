@@ -44,7 +44,19 @@ pip install -e . matplotlib
 python examples/first_run.py --model <provider/model> --out first_run
 ```
 
-It sweeps four compression levels plus the baseline (180 short model calls with the defaults, printed before it starts) and writes a report, a CSV and a figure for each example. The two examples are built so that compression decides most cells by construction (see "About the two examples" below), so treat the first run as a check of your setup, not as a result. `--mode` picks `head` (the default), `tail`, `middle` or `ends`; `--keeps` sets the fractions; `--display` is passed to Inspect. It refuses to write into an `--out` folder that already holds logs. The report is a table like this one, with a count and a 95% interval in every cell:
+It sweeps four compression levels plus the baseline (180 short model calls with the defaults, printed before it starts) and writes a report, a CSV and a figure for each example. The two examples are built so that compression decides most cells by construction (see "About the two examples" below), so treat the first run as a check of your setup, not as a result. `--mode` picks `head` (the default), `tail`, `middle` or `ends`; `--keeps` sets the fractions; `--display` is passed to Inspect. It refuses to write into an `--out` folder that already holds logs.
+
+| `first_run.py` flag | What it does |
+|---|---|
+| `--model MODEL` | Required. The Inspect model string, such as `anthropic/<model-id>`. |
+| `--out DIR` | Output folder (default `first_run`). |
+| `--mode MODE` | `head` (default), `tail`, `middle` or `ends`. |
+| `--keeps F ...` | Keep fractions to sweep, each above 0 and at most 1 (default: three quarters, a half, a quarter and a tenth); the uncompressed baseline always runs too. |
+| `--display MODE` | Passed to Inspect: `full` (default), `plain` or `none`. |
+| `--scattered` | Also run the scattered example (see below). |
+| `--scattered-per-category N` | Samples per category in the scattered example (default 6, at most 60); implies `--scattered`. |
+
+The report is a table like this one, with a count and a 95% interval in every cell:
 
 | category | none | head@0.75 | head@0.5 | head@0.25 | head@0.1 |
 |---|---|---|---|---|---|
@@ -80,11 +92,12 @@ ctxsqueeze report logs/squeeze --group-by category
 
 | `ctxsqueeze report` option | What it does |
 |---|---|
+| `LOG_DIR` | The folder of Inspect logs to read (required). |
 | `--group-by KEY` | Sample metadata key that names the category. A sample without the key is counted under `unlabeled`. |
 | `--scorer NAME` | Which scorer to read. Default: the first scorer on each sample. |
 | `--min-n N` | Cells with fewer samples are flagged as small (default 30). |
 | `--format markdown\|json\|csv` | Default `markdown`. |
-| `-o FILE` | Write to a file instead of printing. |
+| `-o FILE`, `--out FILE` | Write to a file instead of printing. |
 
 `ctxsqueeze --version` prints the installed version.
 
@@ -164,7 +177,7 @@ It is still a synthetic lookup task with 6 samples per category, so it can show 
 
 For a plotting script or a notebook, get the same numbers as data: `ctxsqueeze report logs/squeeze --group-by category --format json`, or `ctxsqueeze.build_report_data(...)` in Python. Each cell carries k, n, rate, the interval, and flags for a small sample and for a drop below baseline. `--format csv` gives one row per cell with the condition split into `mode` and `keep`, so a sweep plots directly in a spreadsheet or pandas: keep on the x axis, rate on the y axis, one line per group.
 
-`examples/plot_sweep.py` turns that CSV into a figure: `python examples/plot_sweep.py sweep.csv -o sweep.png`. A CSV that holds more than one mode needs `--mode head` (or whichever) to choose; `--title` sets the heading. One line per group with a band for the 95% interval, and hollow points wherever the sample is small. It needs matplotlib; nothing else in the package does.
+`examples/plot_sweep.py` turns that CSV into a figure: `python examples/plot_sweep.py sweep.csv -o sweep.png` (`-o` defaults to `sweep.png`). A CSV that holds more than one mode needs `--mode head` (or whichever) to choose; `--title` sets the heading. One line per group with a band for the 95% interval, and hollow points wherever the sample is small. It needs matplotlib; nothing else in the package does.
 
 The report also lists drops whose interval falls entirely below the baseline interval, flags cells with fewer than 30 samples, and records the model, date, and log file for every run.
 
@@ -179,10 +192,12 @@ flowchart LR
     C --> D["0.12.2<br/>Python 3.11+ after<br/>3.10 failed on GitHub"]
     D --> E["Dec 14<br/>README followed again<br/>from a fresh clone"]
     E --> F["0.12.3<br/>--version; --min-n<br/>default in --help"]
+    F --> G["Dec 18<br/>every --help option<br/>in the README, tested"]
 ```
 
 | Version | What was wrong | What changed |
 |---|---|---|
+| Docs, Dec 18 | The report table left out the log folder argument and the `--out` spelling of `-o`; the first-run script's flags were described in one sentence that skipped `--model`, `--scattered` and the defaults; `first_run.py --help` and `plot_sweep.py --help` gave no help or default for `--mode`, `--keeps`, `-o` and `--title` | A table for each command, help text with defaults on every option, and a test that fails if any option in the three `--help` outputs is missing from this README |
 | 0.12.3 | No way to ask which version was installed, and `report --help` did not state the `--min-n` default | `ctxsqueeze --version`; the help text gives the default of 30 |
 | 0.12.2 | On the first test run on GitHub, Python 3.10 failed at import inside Inspect (`No module named 'acp.helpers'`). | Requires Python 3.11 or newer; the tests on GitHub run on 3.11, 3.12 and 3.13. Nothing in ctxsqueeze changed. |
 | 0.12.1 | `ctxsqueeze report` on a directory with no ctxsqueeze logs exited 0, printing a bare CSV header or an empty JSON report. | It prints the reason to stderr and exits 1 in every format. |

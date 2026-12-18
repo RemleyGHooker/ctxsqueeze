@@ -2,6 +2,12 @@
 
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
+## Docs, 2026-12-18 (package code unchanged, version stays 0.12.3)
+- README checked against `ctxsqueeze report --help`, `examples/first_run.py --help` and `examples/plot_sweep.py --help`. The report table gains the `LOG_DIR` argument and the `--out` spelling of `-o`. A new table lists every first-run flag with its default. The plot script's `-o` default (`sweep.png`) is stated.
+- Help text: `first_run.py --mode` and `--keeps`, and `plot_sweep.py -o` and `--title`, now say what they do and their defaults.
+- New test: every option printed by those three `--help` outputs appears in the README.
+- README: a "Fixed recently" row and a node in its diagram.
+
 ## 0.12.3 (2026-12-17)
 - `ctxsqueeze --version` prints the version and exits 0, so a user can tell which copy is installed (the package is installed from GitHub, not PyPI). One new test.
 - `ctxsqueeze report --help` now states the `--min-n` default (30), which the README already gave but the help text left out.

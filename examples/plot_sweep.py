@@ -92,9 +92,9 @@ def plot(csv_path: str | Path, out: str | Path, mode: str | None = None, title: 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("csv", type=Path, help="CSV from: ctxsqueeze report DIR --format csv")
-    ap.add_argument("-o", "--out", type=Path, default=Path("sweep.png"))
+    ap.add_argument("-o", "--out", type=Path, default=Path("sweep.png"), help="Image file to write (default: sweep.png).")
     ap.add_argument("--mode", help="Compression mode to plot, when the CSV holds several.")
-    ap.add_argument("--title")
+    ap.add_argument("--title", help="Heading for the figure.")
     args = ap.parse_args()
     try:
         print(f"Wrote {plot(args.csv, args.out, args.mode, args.title)}")

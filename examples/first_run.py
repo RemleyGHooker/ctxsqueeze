@@ -91,8 +91,11 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Run the two ctxsqueeze examples against a real model.")
     ap.add_argument("--model", required=True, help="Inspect model string, e.g. anthropic/<model-id>.")
     ap.add_argument("--out", type=Path, default=Path("first_run"), help="Output folder (default: first_run).")
-    ap.add_argument("--mode", default="head", choices=("head", "tail", "middle", "ends"))
-    ap.add_argument("--keeps", type=float, nargs="+", default=list(DEFAULT_KEEPS))
+    ap.add_argument("--mode", default="head", choices=("head", "tail", "middle", "ends"),
+                    help="Compression mode for the sweep (default: head).")
+    ap.add_argument("--keeps", type=float, nargs="+", default=list(DEFAULT_KEEPS),
+                    help="Keep fractions to sweep, each above 0 and at most 1 (default: "
+                         + " ".join(str(k) for k in DEFAULT_KEEPS) + "). The baseline runs as well.")
     ap.add_argument("--display", default="full", help="Inspect display mode (full, plain, none).")
     ap.add_argument("--scattered", action="store_true",
                     help=f"Also run the scattered example, the one whose result is about the model: "
