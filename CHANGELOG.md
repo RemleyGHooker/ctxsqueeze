@@ -2,6 +2,9 @@
 
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
+## Docs, 2026-12-20
+- README: a diagram of the report's five sections in the order the report prints them, checked against a fresh offline run of examples/first_run.py. The sample table's columns and cell format already matched the real report.
+
 ## Docs, 2026-12-18 (package code unchanged, version stays 0.12.3)
 - README checked against `ctxsqueeze report --help`, `examples/first_run.py --help` and `examples/plot_sweep.py --help`. The report table gains the `LOG_DIR` argument and the `--out` spelling of `-o`. A new table lists every first-run flag with its default. The plot script's `-o` default (`sweep.png`) is stated.
 - Help text: `first_run.py --mode` and `--keeps`, and `plot_sweep.py -o` and `--title`, now say what they do and their defaults.

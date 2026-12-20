@@ -64,6 +64,16 @@ The report is a table like this one, with a count and a 95% interval in every ce
 | fact_at_middle | ... | ... | ... | ... | ... |
 | fact_at_start | ... | ... | ... | ... | ... |
 
+Below that table the report has four more sections, in this order:
+
+```mermaid
+flowchart LR
+    T["<b>Table</b><br/>k/n, rate, interval<br/>per category"] --> D["<b>Drops</b><br/>intervals that miss<br/>the baseline's"]
+    D --> K["<b>Needed text</b><br/>kept or cut;<br/>correct when kept;<br/>cells decided<br/>by compression"]
+    K --> S["<b>Small samples</b><br/>cells under --min-n"]
+    S --> R["<b>Runs</b><br/>one row per log"]
+```
+
 ## Use on your own eval
 
 Wrap a task you already have. Pass the task function, not an instance:
@@ -197,6 +207,7 @@ flowchart LR
 
 | Version | What was wrong | What changed |
 |---|---|---|
+| Docs, Dec 20 | The README showed the report's first table and said nothing about the four sections under it | A diagram of all five sections in order, checked against the report the first-run script writes today (run offline with a stand-in model) |
 | Docs, Dec 18 | The report table left out the log folder argument and the `--out` spelling of `-o`; the first-run script's flags were described in one sentence that skipped `--model`, `--scattered` and the defaults; `first_run.py --help` and `plot_sweep.py --help` gave no help or default for `--mode`, `--keeps`, `-o` and `--title` | A table for each command, help text with defaults on every option, and a test that fails if any option in the three `--help` outputs is missing from this README |
 | 0.12.3 | No way to ask which version was installed, and `report --help` did not state the `--min-n` default | `ctxsqueeze --version`; the help text gives the default of 30 |
 | 0.12.2 | On the first test run on GitHub, Python 3.10 failed at import inside Inspect (`No module named 'acp.helpers'`). | Requires Python 3.11 or newer; the tests on GitHub run on 3.11, 3.12 and 3.13. Nothing in ctxsqueeze changed. |
