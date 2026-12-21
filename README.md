@@ -23,7 +23,7 @@ flowchart LR
 
 ![What each compression mode keeps of a 20-line context at keep 0.5](docs/img/modes.png)
 
-The picture is drawn by `docs/img/make_figures.py`, which calls the package's own compression code, so it shows what the modes do and not a description of it.
+The picture is drawn by `docs/img/make_figures.py`, which calls the package's own compression code, so it shows what the modes do and not a description of it. To redraw it: `PYTHONPATH=src python3 docs/img/make_figures.py` (it needs matplotlib and the package).
 
 The part of the report that matters most is the split. A wrong answer under compression can mean the compression removed what the model needed, which says nothing about the model, or that the text was still there and the model missed it. Only the second is a result about the model, and ctxsqueeze reports the two separately.
 
@@ -207,6 +207,7 @@ flowchart LR
 
 | Version | What was wrong | What changed |
 |---|---|---|
+| Docs, Dec 21 | The figure script said it needed matplotlib only, but it imports ctxsqueeze to draw the modes | Its docstring and the README give the real requirements and the redraw command; rerun from main, the picture is byte-identical |
 | Docs, Dec 20 | The README showed the report's first table and said nothing about the four sections under it | A diagram of all five sections in order, checked against the report the first-run script writes today (run offline with a stand-in model) |
 | Docs, Dec 18 | The report table left out the log folder argument and the `--out` spelling of `-o`; the first-run script's flags were described in one sentence that skipped `--model`, `--scattered` and the defaults; `first_run.py --help` and `plot_sweep.py --help` gave no help or default for `--mode`, `--keeps`, `-o` and `--title` | A table for each command, help text with defaults on every option, and a test that fails if any option in the three `--help` outputs is missing from this README |
 | 0.12.3 | No way to ask which version was installed, and `report --help` did not state the `--min-n` default | `ctxsqueeze --version`; the help text gives the default of 30 |

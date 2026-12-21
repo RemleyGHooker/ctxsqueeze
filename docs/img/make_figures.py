@@ -1,8 +1,12 @@
-"""Draws the picture used in README.md. Needs matplotlib only:  python3 docs/img/make_figures.py
+"""Draws the picture used in README.md. Needs matplotlib and ctxsqueeze itself:
+
+    pip install -e .            # or: PYTHONPATH=src
+    python3 docs/img/make_figures.py
 
 A schematic of what each compression mode keeps from a 20-line context at keep=0.5.
-It is computed with ctxsqueeze's own compress() when the package is importable, so the
-picture cannot drift from the code. It shows no model and no result.
+It imports ctxsqueeze's own split_context() and compress_text(), so the picture cannot
+drift from the code; without the package installed it stops with an ImportError. It shows
+no model and no result. Rerun on Dec 21 from main, it wrote a byte-identical modes.png.
 """
 from pathlib import Path
 
