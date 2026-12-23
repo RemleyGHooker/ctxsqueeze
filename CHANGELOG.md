@@ -2,6 +2,9 @@
 
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
+## Docs, 2026-12-23
+- README: one paragraph under the report-sections diagram saying when a cell counts as decided by compression and which tests check the three cases. No code changed.
+
 ## Docs, 2026-12-21
 - docs/img/make_figures.py said it needed matplotlib only and used compress() 'when the package is importable', but it imports ctxsqueeze unconditionally. The docstring now says it needs both and how to run it; the README gives the redraw command. Rerun from main, the picture came out byte-identical.
 

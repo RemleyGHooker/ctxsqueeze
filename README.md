@@ -74,6 +74,8 @@ flowchart LR
     S --> R["<b>Runs</b><br/>one row per log"]
 ```
 
+A cell is listed as decided by compression only when the needed text was cut from every one of its samples. The tests check all three cases: cut from all 6 samples (listed), cut from none (not listed), and cut from some but not all, in 27 cells of the scattered example (never listed); see `test_eval_and_report` and `test_scattered_is_never_decided_by_compression` in tests/test_ctxsqueeze.py.
+
 ## Use on your own eval
 
 Wrap a task you already have. Pass the task function, not an instance:
