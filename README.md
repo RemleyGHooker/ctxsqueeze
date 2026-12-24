@@ -113,6 +113,8 @@ ctxsqueeze report logs/squeeze --group-by category
 
 `ctxsqueeze --version` prints the installed version.
 
+`report` only reads logs, so it works with no API key and no network (checked Dec 24 from a fresh clone, network blocked: all three formats exited 0 on both first-run examples' logs, made with a stand-in model).
+
 It exits with status 1, and says why, when there is nothing to report: no ctxsqueeze logs in the directory, or no sample with a score under the name given to `--scorer` (the message lists the scorer names that are there).
 
 To see where a task starts to fail instead of testing one fraction, sweep several. `sweep` returns the baseline plus one task per fraction, and the report orders the columns from most kept to least:

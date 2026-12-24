@@ -2,6 +2,9 @@
 
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
+## Docs, 2026-12-24
+- README: under the `report` options, says `report` only reads logs and works with no key and no network. Checked from a fresh clone of 150e286 with the network blocked and an empty tokenizer cache: markdown, json and csv all exited 0 on the needle and two_hop logs from a stand-in first run. No code changed.
+
 ## Docs, 2026-12-23
 - README: one paragraph under the report-sections diagram saying when a cell counts as decided by compression and which tests check the three cases. No code changed.
 
