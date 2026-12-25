@@ -236,6 +236,8 @@ pip install -e .
 python -m unittest discover -s tests -v
 ```
 
+CI also runs [evallint](https://github.com/RemleyGHooker/evallint) 0.8.8 on this repository's writeups with `--strict` (workflow `evallint.yml`), so a rate printed without its count, or a cited file that does not exist, fails the build. It reported nothing when added on Dec 25.
+
 The tests run Inspect's mock model, which fetches a tokenizer file from the network the first time.
 
 MIT license.
