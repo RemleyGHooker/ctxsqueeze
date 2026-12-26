@@ -2,6 +2,9 @@
 
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
+## Tests, 2026-12-26
+- New test: the call counts the README quotes for the first run (180 with the defaults, 90 more with `--scattered`, 180 more at 12 per category) must equal what `first_run.py` computes. All three already matched; a stand-in run printed 180 and 270. No code changed.
+
 ## CI, 2026-12-25
 - New workflow `evallint.yml`: runs evallint 0.8.8 (pinned to commit eb3a5cf) with `--strict` on every push and pull request. Run the same way here first: 0 errors, 0 warnings, 0 notes. README Develop section says so.
 

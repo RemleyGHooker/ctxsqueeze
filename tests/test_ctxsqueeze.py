@@ -340,6 +340,16 @@ class EndToEndTests(unittest.TestCase):
         self.assertEqual(call_count(DEFAULT_KEEPS, scattered=True, per_category=12), 360)
         self.assertEqual(call_count((0.5, 0.5)), 72)  # a repeated fraction is one run
 
+    def test_readme_call_counts_match_first_run(self):
+        """Docs, Dec 26: the call counts the README quotes are the ones first_run.py prints."""
+        from first_run import DEFAULT_KEEPS, call_count
+
+        readme = (Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
+        base = call_count(DEFAULT_KEEPS)
+        self.assertIn(f"({base} short model calls with the defaults", readme)
+        self.assertIn(f"({call_count(DEFAULT_KEEPS, scattered=True) - base} more model calls with the default fractions", readme)
+        self.assertIn(f"{call_count(DEFAULT_KEEPS, scattered=True, per_category=12) - base} more at 12 per category", readme)
+
     def test_single_paragraph_prompt_compresses_and_keeps_question(self):
         from inspect_ai import Task
         from inspect_ai.dataset import Sample
