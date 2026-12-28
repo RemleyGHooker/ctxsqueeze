@@ -2,6 +2,9 @@
 
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
+## Docs, 2026-12-28
+- README: a caption under the compression-modes picture saying when it was last checked against the code. Redrawn from b0d478b it is byte-identical to the committed image, its six modes match `MODES` in `compress.py`, and its note that the last line is never cut by default matches `protect_tail=1`. No code or image changed.
+
 ## Tests, 2026-12-26
 - New test: the call counts the README quotes for the first run (180 with the defaults, 90 more with `--scattered`, 180 more at 12 per category) must equal what `first_run.py` computes. All three already matched; a stand-in run printed 180 and 270. No code changed.
 

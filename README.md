@@ -25,6 +25,8 @@ flowchart LR
 
 The picture is drawn by `docs/img/make_figures.py`, which calls the package's own compression code, so it shows what the modes do and not a description of it. To redraw it: `PYTHONPATH=src python3 docs/img/make_figures.py` (it needs matplotlib and the package).
 
+<sub>Checked Dec 28 against main b0d478b: redrawn, the image is byte-identical to the committed one; the six modes match `MODES` in `compress.py`, and the default `protect_tail=1` is what keeps the last line.</sub>
+
 The part of the report that matters most is the split. A wrong answer under compression can mean the compression removed what the model needed, which says nothing about the model, or that the text was still there and the model missed it. Only the second is a result about the model, and ctxsqueeze reports the two separately.
 
 ## Install
