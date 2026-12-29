@@ -18,7 +18,8 @@ flowchart LR
     L --> R["ctxsqueeze report"]
     R --> T["Table per category:<br/>k of n, rate, 95% Wilson interval"]
     R --> K["Split: answers lost because the text was cut<br/>vs. answers missed with the text still there"]
-    R --> D["JSON or CSV, and a plot of the sweep"]
+    R --> D["JSON or CSV"]
+    D --> PL["examples/plot_sweep.py:<br/>a plot of the sweep"]
 ```
 
 ![What each compression mode keeps of a 20-line context at keep 0.5](docs/img/modes.png)

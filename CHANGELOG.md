@@ -3,6 +3,9 @@
 No version has been run against a real model yet. Every table in the README comes from a scripted stand-in.
 
 ## Docs, 2026-12-28
+- README overview diagram: it showed `ctxsqueeze report` producing "a plot of the sweep", but report writes markdown, JSON or CSV, and the plot comes from `examples/plot_sweep.py` reading that CSV. The diagram now shows that step. Checked: a report CSV from a stand-in first run plotted with `examples/plot_sweep.py` (exit 0). The report-sections and version-history diagrams were rendered and still match the code.
+
+## Docs, 2026-12-28
 - README: a caption under the compression-modes picture saying when it was last checked against the code. Redrawn from b0d478b it is byte-identical to the committed image, its six modes match `MODES` in `compress.py`, and its note that the last line is never cut by default matches `protect_tail=1`. No code or image changed.
 
 ## Tests, 2026-12-26
